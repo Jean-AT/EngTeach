@@ -1,11 +1,14 @@
 package com.apps.englishteach.progress.domain;
 
+import com.apps.englishteach.evaluation.domain.EvaluationId;
 import com.apps.englishteach.learner.domain.LearnerId;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class LearnerProgressTest {
@@ -14,47 +17,72 @@ class LearnerProgressTest {
 
     @Test
     void firstEvaluationMovesProgressInProgress() {
-        LearnerProgress progress = LearnerProgress.notStarted(LearnerId.newId(), T0)
-                .recordCompletedEvaluation(3, 5, T0.plusSeconds(1));
+        LearnerId learnerId = LearnerId.newId();
+        EvaluationId evaluationId = EvaluationId.newId();
+
+        LearnerProgress progress = LearnerProgress.notStarted(learnerId, T0)
+                .recordCompletedEvaluation(evaluationId, learnerId, T0.plusSeconds(1));
 
         assertEquals(ProgressStatus.IN_PROGRESS, progress.status());
         assertEquals(1, progress.completedEvaluations());
-        assertEquals(5, progress.totalAnswers());
+        assertEquals(Set.of(evaluationId), progress.evaluationIds());
+        assertEquals(T0.plusSeconds(1), progress.updatedAt());
     }
 
     @Test
-    void enoughAccurateAnswersMasterTheLearner() {
-        LearnerProgress progress = LearnerProgress.notStarted(LearnerId.newId(), T0)
-                .recordCompletedEvaluation(5, 5, T0.plusSeconds(1))
-                .recordCompletedEvaluation(5, 5, T0.plusSeconds(2));
+    void identicalEvaluationIsNotCountedTwice() {
+        LearnerId learnerId = LearnerId.newId();
+        EvaluationId evaluationId = EvaluationId.newId();
+        LearnerProgress progress = LearnerProgress.notStarted(learnerId, T0)
+                .recordCompletedEvaluation(evaluationId, learnerId, T0.plusSeconds(1));
 
-        assertEquals(ProgressStatus.MASTERED, progress.status());
-        assertEquals(10, progress.totalAnswers());
+        LearnerProgress updated = progress.recordCompletedEvaluation(
+                evaluationId, learnerId, T0.plusSeconds(2));
+
+        assertSame(progress, updated);
+        assertEquals(1, updated.completedEvaluations());
+        assertEquals(T0.plusSeconds(1), updated.updatedAt());
     }
 
     @Test
-    void masteredProgressDoesNotRegressAfterWeakAnswers() {
-        LearnerProgress mastered = LearnerProgress.notStarted(LearnerId.newId(), T0)
-                .recordCompletedEvaluation(5, 5, T0.plusSeconds(1))
-                .recordCompletedEvaluation(5, 5, T0.plusSeconds(2));
+    void evaluationsFromAnotherLearnerAreRejected() {
+        LearnerId learnerId = LearnerId.newId();
 
-        LearnerProgress updated = mastered.recordCompletedEvaluation(0, 5, T0.plusSeconds(3));
+        assertThrows(IllegalArgumentException.class, () -> LearnerProgress.notStarted(learnerId, T0)
+                .recordCompletedEvaluation(EvaluationId.newId(), LearnerId.newId(), T0.plusSeconds(1)));
+    }
 
-        assertEquals(ProgressStatus.MASTERED, updated.status());
-        assertEquals(15, updated.totalAnswers());
+    @Test
+    void progressOnlyCountsActivityWithoutMastery() {
+        LearnerId learnerId = LearnerId.newId();
+        LearnerProgress progress = LearnerProgress.notStarted(learnerId, T0);
+
+        for (int index = 0; index < 20; index++) {
+            progress = progress.recordCompletedEvaluation(
+                    EvaluationId.newId(), learnerId, T0.plusSeconds(index + 1));
+        }
+
+        assertEquals(ProgressStatus.IN_PROGRESS, progress.status());
+        assertEquals(20, progress.completedEvaluations());
     }
 
     @Test
     void notStartedProgressCannotContainActivity() {
         assertThrows(IllegalArgumentException.class, () -> new LearnerProgress(
-                LearnerId.newId(), ProgressStatus.NOT_STARTED, 1, 1, 1, T0));
+                LearnerId.newId(),
+                ProgressStatus.NOT_STARTED,
+                1,
+                Set.of(EvaluationId.newId()),
+                T0));
     }
 
     @Test
-    void invalidAnswerCountsAreRejected() {
-        LearnerProgress progress = LearnerProgress.notStarted(LearnerId.newId(), T0);
-
-        assertThrows(IllegalArgumentException.class,
-                () -> progress.recordCompletedEvaluation(3, 2, T0.plusSeconds(1)));
+    void completedEvaluationCountMustMatchRecordedIds() {
+        assertThrows(IllegalArgumentException.class, () -> new LearnerProgress(
+                LearnerId.newId(),
+                ProgressStatus.IN_PROGRESS,
+                2,
+                Set.of(EvaluationId.newId()),
+                T0));
     }
 }

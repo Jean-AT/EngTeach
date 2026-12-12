@@ -1,10 +1,10 @@
 package com.apps.englishteach.evaluation.application;
 
-import com.apps.englishteach.evaluation.domain.EvaluatedAnswer;
+import com.apps.englishteach.evaluation.domain.DimensionFeedback;
 import com.apps.englishteach.evaluation.domain.Evaluation;
 import com.apps.englishteach.evaluation.domain.EvaluationId;
+import com.apps.englishteach.evaluation.domain.PracticeAttempt;
 import com.apps.englishteach.learner.domain.LearnerId;
-import com.apps.englishteach.practice.domain.PracticeSessionId;
 
 import java.time.Clock;
 import java.util.List;
@@ -20,9 +20,9 @@ public final class EvaluationService {
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
-    public Evaluation createPending(PracticeSessionId practiceSessionId, LearnerId learnerId) {
+    public Evaluation createPending(PracticeAttempt attempt, LearnerId learnerId) {
         Evaluation evaluation = Evaluation.pending(
-                EvaluationId.newId(), practiceSessionId, learnerId, clock.instant());
+                EvaluationId.newId(), attempt, learnerId, clock.instant());
         return repository.save(evaluation);
     }
 
@@ -30,8 +30,8 @@ public final class EvaluationService {
         return save(load(id).start(clock.instant()));
     }
 
-    public Evaluation complete(EvaluationId id, List<EvaluatedAnswer> answers) {
-        return save(load(id).complete(answers, clock.instant()));
+    public Evaluation complete(EvaluationId id, List<DimensionFeedback> dimensions) {
+        return save(load(id).complete(dimensions, clock.instant()));
     }
 
     public Evaluation fail(EvaluationId id) {

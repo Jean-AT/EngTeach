@@ -74,7 +74,10 @@ public record PracticeSession(
     private static void validateTimeline(
             PracticeStatus status, Instant createdAt, Instant startedAt, Instant finishedAt) {
         switch (status) {
-            case CREATED -> requireEmpty(startedAt, "startedAt");
+            case CREATED -> {
+                requireEmpty(startedAt, "startedAt");
+                requireEmpty(finishedAt, "finishedAt");
+            }
             case IN_PROGRESS -> {
                 requirePresent(startedAt, "startedAt");
                 requireEmpty(finishedAt, "finishedAt");
@@ -90,6 +93,7 @@ public record PracticeSession(
                 requirePresent(finishedAt, "finishedAt");
                 requireNotBefore(finishedAt, createdAt);
                 if (startedAt != null) {
+                    requireNotBefore(startedAt, createdAt);
                     requireNotBefore(finishedAt, startedAt);
                 }
             }

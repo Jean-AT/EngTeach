@@ -1,8 +1,6 @@
 package com.apps.englishteach.progress.application;
 
-import com.apps.englishteach.evaluation.domain.AnswerOutcome;
 import com.apps.englishteach.evaluation.domain.Evaluation;
-import com.apps.englishteach.evaluation.domain.EvaluationResult;
 import com.apps.englishteach.learner.domain.LearnerId;
 import com.apps.englishteach.progress.domain.LearnerProgress;
 
@@ -22,16 +20,13 @@ public final class ProgressService {
 
     public LearnerProgress recordCompletedEvaluation(Evaluation evaluation) {
         Objects.requireNonNull(evaluation, "evaluation must not be null");
-        EvaluationResult result = evaluation.result()
+        evaluation.result()
                 .orElseThrow(() -> new IllegalArgumentException("Only completed evaluations update progress"));
-        int correctAnswers = (int) result.answers().stream()
-                .filter(answer -> answer.outcome() == AnswerOutcome.CORRECT)
-                .count();
-        int totalAnswers = result.answers().size();
         Instant now = clock.instant();
         LearnerProgress progress = repository.findByLearnerId(evaluation.learnerId())
                 .orElseGet(() -> LearnerProgress.notStarted(evaluation.learnerId(), now));
-        return repository.save(progress.recordCompletedEvaluation(correctAnswers, totalAnswers, now));
+        return repository.save(
+                progress.recordCompletedEvaluation(evaluation.id(), evaluation.learnerId(), now));
     }
 
     public LearnerProgress find(LearnerId learnerId) {

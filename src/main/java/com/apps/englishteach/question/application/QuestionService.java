@@ -1,10 +1,9 @@
 package com.apps.englishteach.question.application;
 
-import com.apps.englishteach.question.domain.AnswerOption;
+import com.apps.englishteach.question.domain.InterviewCategory;
 import com.apps.englishteach.question.domain.Question;
 import com.apps.englishteach.question.domain.QuestionDifficulty;
 import com.apps.englishteach.question.domain.QuestionId;
-import com.apps.englishteach.question.domain.QuestionType;
 
 import java.time.Clock;
 import java.util.List;
@@ -22,11 +21,11 @@ public final class QuestionService {
 
     public Question createDraft(
             String prompt,
-            QuestionType type,
+            InterviewCategory category,
             QuestionDifficulty difficulty,
-            List<AnswerOption> options) {
+            List<String> expectedCompetencies) {
         Question question = Question.draft(
-                QuestionId.newId(), prompt, type, difficulty, options, clock.instant());
+                QuestionId.newId(), prompt, category, difficulty, expectedCompetencies, clock.instant());
         return repository.save(question);
     }
 

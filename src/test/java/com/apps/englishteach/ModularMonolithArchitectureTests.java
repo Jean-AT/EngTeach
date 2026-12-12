@@ -45,6 +45,30 @@ class ModularMonolithArchitectureTests {
     }
 
     @Test
+    void leafModulesDoNotDependOnOtherModules() {
+        ArchRule learnerIsLeaf = noClasses()
+                .that().resideInAPackage("com.apps.englishteach.learner..")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage(
+                        "com.apps.englishteach.question..",
+                        "com.apps.englishteach.practice..",
+                        "com.apps.englishteach.evaluation..",
+                        "com.apps.englishteach.progress..");
+
+        ArchRule questionIsLeaf = noClasses()
+                .that().resideInAPackage("com.apps.englishteach.question..")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage(
+                        "com.apps.englishteach.learner..",
+                        "com.apps.englishteach.practice..",
+                        "com.apps.englishteach.evaluation..",
+                        "com.apps.englishteach.progress..");
+
+        learnerIsLeaf.check(MAIN_CLASSES);
+        questionIsLeaf.check(MAIN_CLASSES);
+    }
+
+    @Test
     void applicationDoesNotDependOnInboundOrOutboundAdapters() {
         ArchRule rule = noClasses()
                 .that().resideInAPackage("..application..")

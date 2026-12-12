@@ -1,7 +1,6 @@
 package com.apps.englishteach.evaluation.domain;
 
 import com.apps.englishteach.learner.domain.LearnerId;
-import com.apps.englishteach.practice.domain.PracticeSessionId;
 
 import java.time.Instant;
 import java.util.List;
@@ -10,7 +9,7 @@ import java.util.Optional;
 
 public record Evaluation(
         EvaluationId id,
-        PracticeSessionId practiceSessionId,
+        PracticeAttempt attempt,
         LearnerId learnerId,
         EvaluationStatus status,
         Optional<EvaluationResult> result,
@@ -19,11 +18,14 @@ public record Evaluation(
 
     public Evaluation {
         Objects.requireNonNull(id, "id must not be null");
-        Objects.requireNonNull(practiceSessionId, "practiceSessionId must not be null");
+        Objects.requireNonNull(attempt, "attempt must not be null");
         Objects.requireNonNull(learnerId, "learnerId must not be null");
         Objects.requireNonNull(status, "status must not be null");
         result = result == null ? Optional.empty() : result;
         Objects.requireNonNull(createdAt, "createdAt must not be null");
+        if (createdAt.isBefore(attempt.submittedAt())) {
+            throw new IllegalArgumentException("createdAt must not be before attempt submission");
+        }
         Objects.requireNonNull(updatedAt, "updatedAt must not be null");
         if (updatedAt.isBefore(createdAt)) {
             throw new IllegalArgumentException("updatedAt must not be before createdAt");
@@ -38,14 +40,18 @@ public record Evaluation(
             if (value.evaluatedAt().isBefore(createdAt)) {
                 throw new IllegalArgumentException("Result must not be evaluated before creation");
             }
+            if (value.evaluatedAt().isAfter(updatedAt)) {
+                throw new IllegalArgumentException("Result must not be evaluated after the last update");
+            }
+            rejectPronunciationScoresForTypedAttempt(attempt, value);
         });
     }
 
     public static Evaluation pending(
-            EvaluationId id, PracticeSessionId practiceSessionId, LearnerId learnerId, Instant now) {
+            EvaluationId id, PracticeAttempt attempt, LearnerId learnerId, Instant now) {
         Objects.requireNonNull(now, "now must not be null");
         return new Evaluation(
-                id, practiceSessionId, learnerId, EvaluationStatus.PENDING, Optional.empty(), now, now);
+                id, attempt, learnerId, EvaluationStatus.PENDING, Optional.empty(), now, now);
     }
 
     public Evaluation start(Instant now) {
@@ -53,19 +59,25 @@ public record Evaluation(
             throw new IllegalStateException("Only pending evaluations can be started");
         }
         return new Evaluation(
-                id, practiceSessionId, learnerId, EvaluationStatus.IN_PROGRESS, Optional.empty(), createdAt, requireLater(now));
+                id,
+                attempt,
+                learnerId,
+                EvaluationStatus.IN_PROGRESS,
+                Optional.empty(),
+                createdAt,
+                requireLater(now));
     }
 
-    public Evaluation complete(List<EvaluatedAnswer> answers, Instant now) {
+    public Evaluation complete(List<DimensionFeedback> dimensions, Instant now) {
         if (status.isTerminal()) {
             throw new IllegalStateException("Evaluation is already finished");
         }
         Objects.requireNonNull(now, "now must not be null");
         requireLater(now);
-        EvaluationResult evaluationResult = EvaluationResult.from(answers, now);
+        EvaluationResult evaluationResult = new EvaluationResult(dimensions, now);
         return new Evaluation(
                 id,
-                practiceSessionId,
+                attempt,
                 learnerId,
                 EvaluationStatus.COMPLETED,
                 Optional.of(evaluationResult),
@@ -78,7 +90,13 @@ public record Evaluation(
             throw new IllegalStateException("Evaluation is already finished");
         }
         return new Evaluation(
-                id, practiceSessionId, learnerId, EvaluationStatus.FAILED, Optional.empty(), createdAt, requireLater(now));
+                id,
+                attempt,
+                learnerId,
+                EvaluationStatus.FAILED,
+                Optional.empty(),
+                createdAt,
+                requireLater(now));
     }
 
     public boolean isCompleted() {
@@ -91,5 +109,18 @@ public record Evaluation(
             throw new IllegalArgumentException("now must not be before the last update");
         }
         return now;
+    }
+
+    private static void rejectPronunciationScoresForTypedAttempt(
+            PracticeAttempt attempt, EvaluationResult result) {
+        if (attempt.inputMode() != InputMode.TYPED) {
+            return;
+        }
+        boolean scoredPronunciation = result.dimensions().stream()
+                .anyMatch(feedback -> feedback.dimension() == EvaluationDimension.PRONUNCIATION
+                        && feedback.score().isPresent());
+        if (scoredPronunciation) {
+            throw new IllegalArgumentException("Typed attempts must not have pronunciation scores");
+        }
     }
 }
