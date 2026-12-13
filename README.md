@@ -56,7 +56,12 @@ production configuration is incomplete. Values are never included in the failure
 
 ## Status endpoint
 
-`GET /api/system/status` reports which integrations are configured without exposing credentials:
+`GET /api/v1/system/status` reports which integrations are configured without exposing credentials.
+
+All public endpoints use the `/api/v1` version prefix. Errors use a stable JSON envelope with a
+machine-readable `code`; validation errors additionally include field-level `violations`. Missing
+resources use `RESOURCE_NOT_FOUND`, domain conflicts use `DOMAIN_CONFLICT`, and unexpected failures
+return `INTERNAL_ERROR` without exposing exception details.
 
 ```json
 {
