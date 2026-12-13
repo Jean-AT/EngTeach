@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    name: Build, checks, and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Run static checks
+        run: ./gradlew --no-daemon --stacktrace checkstyleMain checkstyleTest
+
+      - name: Run unit and integration tests
+        run: ./gradlew --no-daemon --stacktrace check
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          if-no-files-found: warn
+          retention-days: 7
+          path: |
+            build/reports/tests/**
+            build/test-results/**
+            build/reports/checkstyle/**
+            build/reports/problems/**
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-diagnostics
+          if-no-files-found: warn
+          retention-days: 7
+          path: |
+            build/test-results/**/*.xml
+            build/reports/**
+            **/hs_err_pid*.log

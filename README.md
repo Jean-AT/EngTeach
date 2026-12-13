@@ -1,6 +1,7 @@
 # EngTeach
 
-EngTeach is a Spring Boot modular monolith. It requires Java 21 and Maven 3.9 or newer.
+EngTeach is a Spring Boot modular monolith. It requires Java 21 and uses the Gradle wrapper for
+builds and tests. Maven 3.9+ configuration is retained for compatibility.
 
 ## Configuration
 
@@ -32,7 +33,7 @@ default, so development can start without credentials:
 set -a
 source .env
 set +a
-mvn spring-boot:run
+./gradlew bootRun
 ```
 
 The local `.env` file is ignored by Git. Never commit real credentials.
@@ -47,7 +48,7 @@ NVIDIA_API_KEY=... \
 DATABASE_URL=... \
 DATABASE_USERNAME=... \
 DATABASE_PASSWORD=... \
-java -jar target/engteach-0.0.1-SNAPSHOT.jar
+java -jar build/libs/engteach-0.0.1-SNAPSHOT.jar
 ```
 
 Startup fails immediately with a message listing every missing required environment variable when
@@ -66,9 +67,29 @@ production configuration is incomplete. Values are never included in the failure
 }
 ```
 
-## Validation
+## Build and test
+
+Gradle is the authoritative test/build path. Maven configuration is retained for compatibility.
 
 ```bash
-mvn test
-mvn package
+# Unit tests (excludes tests tagged `integration`)
+./gradlew test
+
+# Integration tests (Spring integration + Testcontainers PostgreSQL)
+# The PostgreSQL Testcontainers test is skipped with a clear message when Docker is unavailable.
+./gradlew integrationTest
+
+# Static checks + unit + integration tests
+./gradlew check
 ```
+
+Useful diagnostics are written to:
+
+- `build/test-results/` (JUnit XML)
+- `build/reports/tests/` (HTML test reports)
+- `build/reports/checkstyle/` (static analysis)
+
+## CI
+
+GitHub Actions runs static checks and tests on push/PR and uploads test/check reports as
+workflow artifacts. On failure it also uploads diagnostics artifacts to speed up triage.
