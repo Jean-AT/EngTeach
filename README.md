@@ -79,8 +79,14 @@ Gradle is the authoritative test/build path. Maven configuration is retained for
 # The PostgreSQL Testcontainers test is skipped with a clear message when Docker is unavailable.
 ./gradlew integrationTest
 
+# Static checks only
+./gradlew checkstyleMain checkstyleTest
+
 # Static checks + unit + integration tests
 ./gradlew check
+
+# Full build (checks + tests + executable jar)
+./gradlew build
 ```
 
 Useful diagnostics are written to:
@@ -91,5 +97,6 @@ Useful diagnostics are written to:
 
 ## CI
 
-GitHub Actions runs static checks and tests on push/PR and uploads test/check reports as
-workflow artifacts. On failure it also uploads diagnostics artifacts to speed up triage.
+GitHub Actions runs static checks, unit/integration tests, and packaging on push/PR, and uploads
+test/check reports as workflow artifacts. On failure it also uploads diagnostics artifacts to speed
+up triage.

@@ -13,6 +13,12 @@ import org.junit.jupiter.api.Test;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.PostgreSQLContainer;
 
+/**
+ * Verifies PostgreSQL integration tests can run against a disposable container in isolation.
+ *
+ * <p>The application does not have a persistence layer yet, so this test exercises the database
+ * boundary directly rather than adding an unused datasource dependency to the application.
+ */
 @Tag("integration")
 class PostgresContainerIntegrationTests {
 
@@ -24,7 +30,7 @@ class PostgresContainerIntegrationTests {
                 .withDatabaseName("engteach")
                 .withUsername("engteach")
                 .withPassword("engteach")
-                .withStartupTimeout(Duration.ofMinutes(2))) {
+                .withStartupTimeout(Duration.ofMinutes(5))) {
             postgres.start();
 
             try (Connection connection = DriverManager.getConnection(
@@ -47,7 +53,7 @@ class PostgresContainerIntegrationTests {
         try {
             DockerClientFactory.instance().client();
             return true;
-        } catch (Throwable unavailable) {
+        } catch (RuntimeException unavailable) {
             return false;
         }
     }

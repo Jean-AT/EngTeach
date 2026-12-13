@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build, checks, and tests
@@ -26,11 +29,14 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
-      - name: Run static checks
-        run: ./gradlew --no-daemon --stacktrace checkstyleMain checkstyleTest
+      - name: Show Docker version
+        run: docker version || true
 
-      - name: Run unit and integration tests
-        run: ./gradlew --no-daemon --stacktrace check
+      - name: Run static checks
+        run: ./gradlew --no-daemon --console=plain --stacktrace checkstyleMain checkstyleTest
+
+      - name: Run checks, tests, and build
+        run: ./gradlew --no-daemon --console=plain --stacktrace build
 
       - name: Upload test reports
         if: always()
