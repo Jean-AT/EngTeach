@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag("integration")
 @ActiveProfiles("dev")
-@SpringBootTest
+@SpringBootTest(properties = "ENGTEACH_IDENTITY_SECRET=test-identity-secret")
 @AutoConfigureMockMvc
 @Import(ApiExceptionHandlerIntegrationTests.TestApiController.class)
 class ApiExceptionHandlerIntegrationTests {

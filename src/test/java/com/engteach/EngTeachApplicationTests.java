@@ -23,7 +23,8 @@ import org.springframework.test.web.servlet.MockMvc;
             "NVIDIA_MODEL=test-nvidia-model",
             "DATABASE_URL=jdbc:postgresql://localhost:5432/engteach",
             "DATABASE_USERNAME=test-database-username",
-            "DATABASE_PASSWORD=test-database-password"
+            "DATABASE_PASSWORD=test-database-password",
+            "ENGTEACH_IDENTITY_SECRET=test-identity-secret"
         })
 @AutoConfigureMockMvc
 class EngTeachApplicationTests {

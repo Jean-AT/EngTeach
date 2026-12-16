@@ -14,7 +14,14 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @Tag("integration")
 @ActiveProfiles("dev")
-@SpringBootTest(properties = {"NVIDIA_API_KEY=", "DATABASE_URL=", "DATABASE_USERNAME=", "DATABASE_PASSWORD="})
+@SpringBootTest(
+        properties = {
+            "NVIDIA_API_KEY=",
+            "DATABASE_URL=",
+            "DATABASE_USERNAME=",
+            "DATABASE_PASSWORD=",
+            "ENGTEACH_IDENTITY_SECRET=test-identity-secret"
+        })
 @AutoConfigureMockMvc
 class DevelopmentStartupTests {
 

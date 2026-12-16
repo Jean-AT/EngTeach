@@ -12,10 +12,15 @@ public final class ProductionConfigurationValidator implements InitializingBean 
 
     private final NvidiaProperties nvidiaProperties;
     private final DatabaseProperties databaseProperties;
+    private final IdentityProperties identityProperties;
 
-    public ProductionConfigurationValidator(NvidiaProperties nvidiaProperties, DatabaseProperties databaseProperties) {
+    public ProductionConfigurationValidator(
+            NvidiaProperties nvidiaProperties,
+            DatabaseProperties databaseProperties,
+            IdentityProperties identityProperties) {
         this.nvidiaProperties = nvidiaProperties;
         this.databaseProperties = databaseProperties;
+        this.identityProperties = identityProperties;
     }
 
     @Override
@@ -32,6 +37,9 @@ public final class ProductionConfigurationValidator implements InitializingBean 
         }
         if (isBlank(databaseProperties.password())) {
             missingVariables.add("DATABASE_PASSWORD");
+        }
+        if (isBlank(identityProperties.secret())) {
+            missingVariables.add("ENGTEACH_IDENTITY_SECRET");
         }
 
         if (!missingVariables.isEmpty()) {

@@ -48,6 +48,7 @@ NVIDIA_API_KEY=... \
 DATABASE_URL=... \
 DATABASE_USERNAME=... \
 DATABASE_PASSWORD=... \
+ENGTEACH_IDENTITY_SECRET=... \
 java -jar build/libs/engteach-0.0.1-SNAPSHOT.jar
 ```
 
@@ -57,6 +58,18 @@ production configuration is incomplete. Values are never included in the failure
 ## Status endpoint
 
 `GET /api/v1/system/status` reports which integrations are configured without exposing credentials.
+
+### Learner identity
+
+The MVP uses stateless signed bearer tokens so a learner identity can survive across sessions
+without storing credentials in the application. A trusted identity issuer creates a token for a
+validated learner ID using the server-only `ENGTEACH_IDENTITY_SECRET`; clients send it as
+`Authorization: Bearer <learner-id>.<signature>`. Protected learner endpoints resolve the signed
+identity, while invalid or missing tokens receive the stable `UNAUTHORIZED` error response.
+
+This keeps authentication small and replaceable. An external identity provider can become the token
+issuer later without changing protected endpoint contracts. The identity secret is required in
+production and must never be exposed to clients.
 
 All public endpoints use the `/api/v1` version prefix. Errors use a stable JSON envelope with a
 machine-readable `code`; validation errors additionally include field-level `violations`. Missing

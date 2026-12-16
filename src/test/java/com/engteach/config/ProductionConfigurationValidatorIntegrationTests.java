@@ -24,7 +24,7 @@ class ProductionConfigurationValidatorIntegrationTests {
                     .hasRootCauseInstanceOf(MissingProductionConfigurationException.class)
                     .hasRootCauseMessage("Missing required production configuration. Set these server "
                             + "environment variables: NVIDIA_API_KEY, DATABASE_URL, DATABASE_USERNAME, "
-                            + "DATABASE_PASSWORD");
+                            + "DATABASE_PASSWORD, ENGTEACH_IDENTITY_SECRET");
         });
     }
 
@@ -35,12 +35,13 @@ class ProductionConfigurationValidatorIntegrationTests {
                         "engteach.nvidia.api-key=test-nvidia-api-key",
                         "engteach.database.url=jdbc:postgresql://localhost:5432/engteach",
                         "engteach.database.username=test-database-username",
-                        "engteach.database.password=test-database-password")
+                        "engteach.database.password=test-database-password",
+                        "engteach.identity.secret=test-identity-secret")
                 .run(context -> assertThat(context).hasNotFailed());
     }
 
     @Configuration(proxyBeanMethods = false)
-    @EnableConfigurationProperties({NvidiaProperties.class, DatabaseProperties.class})
+    @EnableConfigurationProperties({NvidiaProperties.class, DatabaseProperties.class, IdentityProperties.class})
     @Import(ProductionConfigurationValidator.class)
     static class ProductionConfiguration {}
 }
