@@ -11,12 +11,19 @@ public final class EvaluationService {
 
     private final AiProvider provider;
     private final EvaluationPromptTemplate promptTemplate;
+    private final AiUsageMetrics usageMetrics;
     private final AiProviderResilience resilience =
             new AiProviderResilience(3, 30, Duration.ofMinutes(1), Clock.systemUTC());
 
     public EvaluationService(AiProvider provider, EvaluationPromptTemplate promptTemplate) {
+        this(provider, promptTemplate, new AiUsageMetrics());
+    }
+
+    public EvaluationService(
+            AiProvider provider, EvaluationPromptTemplate promptTemplate, AiUsageMetrics usageMetrics) {
         this.provider = provider;
         this.promptTemplate = promptTemplate;
+        this.usageMetrics = usageMetrics;
     }
 
     public EvaluationOutcome evaluate(EvaluationRequest request) {
@@ -33,6 +40,7 @@ public final class EvaluationService {
             providerResult = new AiProviderResult("", "unavailable");
             status = EvaluationStatus.RETRYABLE_AI_UNAVAILABLE;
         }
+        usageMetrics.record(status == EvaluationStatus.COMPLETE);
         Set<EvaluationDimension> unavailable = providerResult.content().isBlank()
                 ? EnumSet.of(EvaluationDimension.AI_FEEDBACK)
                 : EnumSet.noneOf(EvaluationDimension.class);

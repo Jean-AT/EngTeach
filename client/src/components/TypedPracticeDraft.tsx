@@ -37,6 +37,9 @@ export default function TypedPracticeDraft({ onEvaluate }: Props) {
       <p className="eyebrow">TYPED PRACTICE</p>
       <h2 id="typed-practice-heading">Your answer</h2>
       <p id="typed-practice-help">Keyboard-only practice is available even when microphone access is unavailable.</p>
+      <p className="privacy-notice" id="ai-processing-notice">
+        When you request feedback, your submitted answer and the current question may be processed by our AI provider.
+      </p>
       <form onSubmit={requestFeedback}>
         <label htmlFor="typed-answer">Answer</label>
         <textarea
