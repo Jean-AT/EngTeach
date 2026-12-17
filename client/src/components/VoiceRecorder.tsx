@@ -1,19 +1,45 @@
 import { useRef, useState } from "react";
+import TranscriptReview from "./TranscriptReview";
 
 const MAX_SECONDS = 60;
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
 
-export default function VoiceRecorder() {
+type SpeechResultEvent = Event & { resultIndex: number; results: { length: number; [index: number]: { [index: number]: { transcript: string }; isFinal: boolean } } };
+type SpeechRecognitionLike = {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: SpeechResultEvent) => void) | null;
+  onerror: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+
+declare global {
+  interface Window {
+    SpeechRecognition?: SpeechRecognitionConstructor;
+    webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  }
+}
+
+type Props = { onTranscriptApproved?: (transcript: string) => Promise<void> };
+
+export default function VoiceRecorder({ onTranscriptApproved }: Props) {
   const [recording, setRecording] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState("");
   const [audio, setAudio] = useState<Blob | null>(null);
+  const [transcript, setTranscript] = useState("");
+  const [transcriptionAvailable, setTranscriptionAvailable] = useState(true);
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const startedAt = useRef(0);
   const duration = useRef(0);
   const request = useRef<XMLHttpRequest | null>(null);
+  const speech = useRef<SpeechRecognitionLike | null>(null);
+  const finalTranscript = useRef("");
 
   async function start() {
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -31,6 +57,28 @@ export default function VoiceRecorder() {
     }
     const mimeType = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
     const mediaRecorder = new MediaRecorder(mediaStream, mimeType ? { mimeType } : undefined);
+    const SpeechRecognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+    finalTranscript.current = "";
+    setTranscript("");
+    setTranscriptionAvailable(Boolean(SpeechRecognition));
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = "en-US";
+      recognition.onresult = (event) => {
+        let interim = "";
+        for (let index = event.resultIndex; index < event.results.length; index += 1) {
+          const result = event.results[index];
+          if (result.isFinal) finalTranscript.current += result[0].transcript;
+          else interim += result[0].transcript;
+        }
+        setTranscript(`${finalTranscript.current} ${interim}`.trim());
+      };
+      recognition.onerror = () => setTranscriptionAvailable(false);
+      speech.current = recognition;
+      recognition.start();
+    }
     const chunks: BlobPart[] = [];
     mediaRecorder.ondataavailable = (event) => chunks.push(event.data);
     mediaRecorder.onstop = () => {
@@ -38,6 +86,8 @@ export default function VoiceRecorder() {
       setAudio(blob);
       setMessage("Recording ready. Review it before uploading.");
       mediaStream.getTracks().forEach((track) => track.stop());
+      speech.current?.stop();
+      setTranscript(finalTranscript.current.trim() || transcript.trim());
     };
     mediaRecorder.start();
     recorder.current = mediaRecorder;
@@ -82,6 +132,9 @@ export default function VoiceRecorder() {
   function cancel() {
     if (recording) stop();
     request.current?.abort();
+    speech.current?.stop();
+    speech.current = null;
+    setTranscript("");
     setUploading(false);
     setMessage("Audio action cancelled.");
   }
@@ -93,6 +146,10 @@ export default function VoiceRecorder() {
       {audio && !recording && <button type="button" disabled={uploading} onClick={upload}>{uploading ? `Uploading ${progress}%…` : "Upload recording"}</button>}
       {(recording || uploading) && <button className="secondary-button" type="button" onClick={cancel}>Cancel</button>}
       <p aria-live="polite" className="status-message">{message}</p>
+      {audio && !recording && !transcriptionAvailable && <p role="status">Live transcription is unavailable in this browser. Typed practice remains available.</p>}
+      {audio && !recording && transcriptionAvailable && transcript && onTranscriptApproved && (
+        <TranscriptReview originalTranscript={transcript} onApprove={onTranscriptApproved} />
+      )}
     </div>
   );
 }

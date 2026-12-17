@@ -47,6 +47,9 @@ form { background: white; border: 1px solid #e2e8f0; border-radius: 18px; box-sh
 .voice-consent { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 18px; margin-top: 24px; padding: 24px; }
 .voice-consent p { line-height: 1.5; }
 .voice-consent h2 { margin-top: 0; }
+.transcript-review { background: white; border: 1px solid #fed7aa; border-radius: 12px; margin-top: 18px; padding: 16px; }
+.transcript-review h3 { margin-top: 0; }
+.transcript-review textarea { min-height: 90px; }
 .consent-label { align-items: flex-start; display: flex; font-weight: 500; gap: 10px; line-height: 1.5; }
 .consent-label input { margin-top: 4px; width: auto; }
 .secondary-button { background: transparent; color: #9a3412; margin-left: 12px; }

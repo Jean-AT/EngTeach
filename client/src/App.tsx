@@ -92,7 +92,7 @@ export default function App() {
       <PracticeEntry />
       <ProgressDashboard />
       <PracticeHistory />
-      <VoiceConsent />
+      <VoiceConsent onTranscriptApproved={evaluateAnswer} />
     </main>
   );
 }

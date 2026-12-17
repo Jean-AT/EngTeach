@@ -3,7 +3,9 @@ import VoiceRecorder from "./VoiceRecorder";
 
 const CONSENT_KEY = "engteach.audioConsent";
 
-export default function VoiceConsent() {
+type Props = { onTranscriptApproved?: (transcript: string) => Promise<void> };
+
+export default function VoiceConsent({ onTranscriptApproved }: Props) {
   const [consented, setConsented] = useState(() => window.localStorage.getItem(CONSENT_KEY) === "accepted");
   const [message, setMessage] = useState("");
   const [capability, setCapability] = useState<"checking" | "available" | "unsupported" | "denied">("checking");
@@ -41,7 +43,7 @@ export default function VoiceConsent() {
       {capability === "checking" && <p role="status">Checking microphone support…</p>}
       {capability === "unsupported" && <p role="status">Microphone recording is unavailable here. Typed practice remains available above.</p>}
       {capability === "denied" && <p role="status">Microphone permission is denied. Typed practice remains available above; change browser permission settings if needed.</p>}
-      {consented && capability === "available" && <VoiceRecorder />}
+      {consented && capability === "available" && <VoiceRecorder onTranscriptApproved={onTranscriptApproved} />}
       <button className="secondary-button" type="button" onClick={() => updateConsent(false)}>Withdraw consent</button>
       <p aria-live="polite" className="status-message">{message}</p>
       <p className="optional">No retained audio recordings are present to delete. This action does not delete required score history.</p>
