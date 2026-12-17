@@ -67,7 +67,8 @@ RESOURCE_NOT_FOUND` and is treated as the onboarding empty state.
 Controlled values are `careerRole` (`BACKEND_ENGINEER`, `FRONTEND_ENGINEER`, `FULLSTACK_ENGINEER`,
 `DATA_ENGINEER`, `DEVOPS_ENGINEER`, `QA_ENGINEER`, `PRODUCT_MANAGER`, `OTHER`), `seniority`
 (`STUDENT`, `JUNIOR`, `MID`, `SENIOR`, `LEAD`), `englishLevel` (`A1`–`C2`), and
-`preferredPracticeMode` (`TYPED`, `VOICE`).
+`preferredPracticeMode` (`TYPED`, `VOICE`, `BOTH`). `BOTH` lets the learner choose typed or voice
+practice per session.
 
 ### Questions
 
@@ -150,7 +151,8 @@ client maps HTTP outcomes as follows:
 | Failure | `401`, `409`, `5xx`, timeout, or network error | Show safe message, preserve draft where possible, offer sign-in/retry |
 
 Only idempotent reads may be retried automatically. POST requests require an explicit user action
-after a failure.
+after a failure. Microphone permission is not part of onboarding: declining or skipping it leaves
+the profile valid and does not block typed practice.
 
 ## Secret boundary
 

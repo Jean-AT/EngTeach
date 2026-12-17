@@ -13,3 +13,8 @@ target/
 .vscode/
 *.iml
 .DS_Store
+
+# Client
+client/node_modules/
+client/dist/
+client/tsconfig.tsbuildinfo

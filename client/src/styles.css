@@ -1,0 +1,19 @@
+:root { color: #182230; background: #f5f7fb; font-family: Inter, system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.shell { margin: 0 auto; max-width: 720px; padding: 56px 24px; }
+header { margin-bottom: 32px; }
+.eyebrow { color: #5268d9; font-size: .78rem; font-weight: 700; letter-spacing: .12em; }
+h1 { font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.05; margin: 12px 0; }
+header p:not(.eyebrow) { color: #52606d; font-size: 1.05rem; line-height: 1.6; }
+form { background: white; border: 1px solid #e2e8f0; border-radius: 18px; box-shadow: 0 14px 40px #22304a12; display: grid; gap: 20px; padding: 28px; }
+label, legend { font-weight: 650; }
+select, input:not([type="radio"]), textarea { border: 1px solid #cbd5e1; border-radius: 10px; display: block; font: inherit; margin-top: 8px; padding: 12px; width: 100%; }
+textarea { min-height: 120px; resize: vertical; }
+fieldset { border: 0; display: flex; flex-wrap: wrap; gap: 16px; padding: 0; }
+.radio { align-items: center; display: flex; font-weight: 500; gap: 8px; }
+.radio input { accent-color: #5268d9; }
+.optional { color: #52606d; font-size: .9rem; margin: -4px 0 0; }
+button { background: #5268d9; border: 0; border-radius: 10px; color: white; cursor: pointer; font: inherit; font-weight: 700; padding: 13px 18px; }
+button:disabled { cursor: wait; opacity: .65; }
+.error { background: #fff1f2; border: 1px solid #fecdd3; border-radius: 10px; color: #9f1239; padding: 12px; }

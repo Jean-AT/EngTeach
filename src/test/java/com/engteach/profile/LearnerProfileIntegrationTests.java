@@ -82,6 +82,27 @@ class LearnerProfileIntegrationTests {
                 .andExpect(jsonPath("$.violations").isNotEmpty());
     }
 
+    @Test
+    void combinedPracticePreferenceIsSavedAndAvailableOnReturn() throws Exception {
+        token = tokenService.issueToken("learner-profile-both");
+        String profile =
+                """
+                {
+                  "careerRole": "FULLSTACK_ENGINEER",
+                  "seniority": "SENIOR",
+                  "technologies": ["Java", "React"],
+                  "englishLevel": "C1",
+                  "goals": "Lead technical discussions",
+                  "preferredPracticeMode": "BOTH"
+                }
+                """;
+        mockMvc.perform(withBearer(post("/api/v1/learner/profile"), profile)).andExpect(status().isCreated());
+
+        mockMvc.perform(withBearer(get("/api/v1/learner/profile")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preferredPracticeMode").value("BOTH"));
+    }
+
     private MockHttpServletRequestBuilder withBearer(MockHttpServletRequestBuilder request) {
         return request.header("Authorization", "Bearer " + token).contentType("application/json");
     }
