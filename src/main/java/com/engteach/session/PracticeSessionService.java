@@ -48,6 +48,14 @@ public final class PracticeSessionService {
         }
     }
 
+    public PracticeSession retry(String learnerId, String sessionId) {
+        PracticeSession original = get(learnerId, sessionId);
+        if (original.status() == SessionStatus.IN_PROGRESS) {
+            throw new DomainConflictException("Practice session must be completed before retrying");
+        }
+        return repository.createRetry(learnerId, original);
+    }
+
     private void ensureInProgress(String learnerId, String sessionId) {
         PracticeSession session = get(learnerId, sessionId);
         if (session.status() != SessionStatus.IN_PROGRESS) {

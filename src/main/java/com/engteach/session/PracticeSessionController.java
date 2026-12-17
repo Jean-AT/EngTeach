@@ -41,4 +41,10 @@ public final class PracticeSessionController {
     public PracticeSession abandon(Authentication authentication, @PathVariable String sessionId) {
         return service.abandon(authentication.getName(), sessionId);
     }
+
+    @PostMapping("/{sessionId}/retries")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PracticeSession retry(Authentication authentication, @PathVariable String sessionId) {
+        return service.retry(authentication.getName(), sessionId);
+    }
 }

@@ -10,6 +10,8 @@ public record PracticeSession(
         PracticeMode practiceMode,
         SessionStatus status,
         int attemptCount,
+        int attemptNumber,
+        String parentSessionId,
         OffsetDateTime startedAt,
         OffsetDateTime completedAt,
         OffsetDateTime abandonedAt) {}
