@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.EnumSet;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -19,6 +20,7 @@ public final class EvaluationService {
         this(provider, promptTemplate, new AiUsageMetrics());
     }
 
+    @Autowired
     public EvaluationService(
             AiProvider provider, EvaluationPromptTemplate promptTemplate, AiUsageMetrics usageMetrics) {
         this.provider = provider;

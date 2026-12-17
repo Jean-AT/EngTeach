@@ -1,6 +1,7 @@
 package com.engteach.session;
 
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -54,5 +55,10 @@ public final class PracticeSessionController {
             @PathVariable String sessionId,
             @Valid @RequestBody TypedAnswerRequest request) {
         return service.submitAnswer(authentication.getName(), sessionId, request.text());
+    }
+
+    @GetMapping("/{sessionId}/history")
+    public List<PracticeAttempt> history(Authentication authentication, @PathVariable String sessionId) {
+        return service.history(authentication.getName(), sessionId);
     }
 }

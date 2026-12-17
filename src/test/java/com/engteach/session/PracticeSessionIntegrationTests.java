@@ -107,6 +107,40 @@ class PracticeSessionIntegrationTests {
                 .andExpect(jsonPath("$.code").value("DOMAIN_CONFLICT"));
     }
 
+    @Test
+    void retryHistoryPreservesOriginalAttemptAndIsLearnerScoped() throws Exception {
+        String ownerToken = tokenService.issueToken("history-owner");
+        String otherToken = tokenService.issueToken("history-other");
+        MvcResult created = mockMvc.perform(withBearer(post("/api/v1/sessions"), ownerToken)
+                        .content("{\"questionId\":\"q-java-solid\",\"practiceMode\":\"TYPED\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String sessionId = new JsonPathExpectationsHelper("$.sessionId")
+                .evaluateJsonPath(created.getResponse().getContentAsString(), String.class);
+        String answer = "Dependency inversion keeps policy independent from implementation details.";
+
+        mockMvc.perform(withBearer(post("/api/v1/sessions/" + sessionId + "/answers"), ownerToken)
+                        .content("{\"text\":\"" + answer + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rubricVersion").value("evaluation-result-v1"));
+        MvcResult retry = mockMvc.perform(withBearer(post("/api/v1/sessions/" + sessionId + "/retries"), ownerToken))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String retryId = new JsonPathExpectationsHelper("$.sessionId")
+                .evaluateJsonPath(retry.getResponse().getContentAsString(), String.class);
+        mockMvc.perform(withBearer(post("/api/v1/sessions/" + retryId + "/answers"), ownerToken)
+                        .content("{\"text\":\"" + answer + " with a measured result.\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(withBearer(get("/api/v1/sessions/" + retryId + "/history"), ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(2)))
+                .andExpect(jsonPath("$[0].answerText").value(answer));
+        mockMvc.perform(withBearer(get("/api/v1/sessions/" + retryId + "/history"), otherToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+    }
+
     private MockHttpServletRequestBuilder withBearer(MockHttpServletRequestBuilder request, String token) {
         return request.header("Authorization", "Bearer " + token).contentType("application/json");
     }

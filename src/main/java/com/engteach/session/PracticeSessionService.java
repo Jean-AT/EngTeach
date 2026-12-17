@@ -4,6 +4,7 @@ import com.engteach.api.DomainConflictException;
 import com.engteach.api.ResourceNotFoundException;
 import com.engteach.profile.PracticeMode;
 import com.engteach.question.QuestionRepository;
+import java.util.List;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -71,6 +72,11 @@ public final class PracticeSessionService {
         } catch (IllegalStateException exception) {
             throw new DomainConflictException("An answer has already been submitted for this session");
         }
+    }
+
+    public List<PracticeAttempt> history(String learnerId, String sessionId) {
+        get(learnerId, sessionId);
+        return attemptRepository.findHistory(sessionId, learnerId);
     }
 
     private void ensureInProgress(String learnerId, String sessionId) {

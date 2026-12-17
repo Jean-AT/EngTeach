@@ -8,4 +8,6 @@ public record PracticeAttempt(
         String learnerId,
         String answerText,
         String evaluationStatus,
-        OffsetDateTime submittedAt) {}
+        OffsetDateTime submittedAt,
+        String rubricVersion,
+        String evaluationResultJson) {}
