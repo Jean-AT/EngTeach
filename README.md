@@ -74,6 +74,11 @@ The Compose service uses the database variables from `.env` and persists data in
 
 `GET /api/v1/system/status` reports which integrations are configured without exposing credentials.
 
+## MVP client and API contract
+
+The client shell, deployment target, resource contracts, state model, and secret boundary are
+documented in [docs/mvp-client-api-contract.md](docs/mvp-client-api-contract.md).
+
 ### Learner identity
 
 The MVP uses stateless signed bearer tokens so a learner identity can survive across sessions
