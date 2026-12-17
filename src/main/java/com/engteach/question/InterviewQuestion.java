@@ -14,4 +14,5 @@ public record InterviewQuestion(
         String technology,
         QuestionDifficulty difficulty,
         List<String> expectedCompetencies,
-        PracticeMode practiceMode) {}
+        PracticeMode practiceMode,
+        String answerGuidance) {}

@@ -15,7 +15,7 @@ public final class JdbcQuestionRepository implements QuestionRepository {
     private static final String FIND_ACTIVE_SQL =
             """
             SELECT question_id, prompt, category, career_role, seniority, technology, difficulty,
-                   expected_competencies, practice_mode
+                   expected_competencies, practice_mode, answer_guidance
             FROM interview_questions
             WHERE active = TRUE
               AND (:category IS NULL OR category = :category)
@@ -54,7 +54,8 @@ public final class JdbcQuestionRepository implements QuestionRepository {
                         resultSet.getString("technology"),
                         QuestionDifficulty.valueOf(resultSet.getString("difficulty")),
                         List.of(resultSet.getString("expected_competencies").split(";")),
-                        PracticeMode.valueOf(resultSet.getString("practice_mode"))));
+                        PracticeMode.valueOf(resultSet.getString("practice_mode")),
+                        resultSet.getString("answer_guidance")));
     }
 
     @Override
