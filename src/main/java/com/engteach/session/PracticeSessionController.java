@@ -47,4 +47,12 @@ public final class PracticeSessionController {
     public PracticeSession retry(Authentication authentication, @PathVariable String sessionId) {
         return service.retry(authentication.getName(), sessionId);
     }
+
+    @PostMapping("/{sessionId}/answers")
+    public PracticeAttempt submitAnswer(
+            Authentication authentication,
+            @PathVariable String sessionId,
+            @Valid @RequestBody TypedAnswerRequest request) {
+        return service.submitAnswer(authentication.getName(), sessionId, request.text());
+    }
 }

@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { loadProfile, Profile, saveProfile } from "./api";
+import { loadProfile, Profile, saveProfile, submitAnswer } from "./api";
 import TypedPracticeDraft from "./components/TypedPracticeDraft";
 import PracticeEntry from "./components/PracticeEntry";
 
@@ -56,6 +56,12 @@ export default function App() {
     }
   }
 
+  async function evaluateAnswer(answer: string) {
+    const sessionId = window.localStorage.getItem("engteach.activeSessionId");
+    if (!sessionId) throw new Error("Start a practice session before submitting an answer");
+    await submitAnswer(sessionId, answer);
+  }
+
   if (state === "loading") return <main className="shell"><p aria-live="polite" role="status">Loading your profile…</p></main>;
   if (state === "failure" && !profile.goals) {
     return <main className="shell"><div className="error" role="alert">{error}</div><button onClick={() => window.location.reload()}>Try again</button></main>;
@@ -79,7 +85,7 @@ export default function App() {
         {error && <div aria-live="assertive" className="error" role="alert">{error}</div>}
         <button disabled={state === "saving"} type="submit">{state === "saving" ? "Saving…" : state === "saved" ? "Saved · Continue" : "Save and continue"}</button>
       </form>
-      <TypedPracticeDraft />
+      <TypedPracticeDraft onEvaluate={evaluateAnswer} />
       <PracticeEntry />
     </main>
   );

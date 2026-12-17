@@ -82,6 +82,31 @@ class PracticeSessionIntegrationTests {
                 .andExpect(jsonPath("$.abandonedAt").isNotEmpty());
     }
 
+    @Test
+    void typedAnswerIsValidatedAndDuplicateSubmissionIsRejected() throws Exception {
+        String token = tokenService.issueToken("answer-learner");
+        MvcResult created = mockMvc.perform(withBearer(post("/api/v1/sessions"), token)
+                        .content("{\"questionId\":\"q-java-solid\",\"practiceMode\":\"TYPED\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String sessionId = new JsonPathExpectationsHelper("$.sessionId")
+                .evaluateJsonPath(created.getResponse().getContentAsString(), String.class);
+        String answer = "Dependency inversion puts policy behind abstractions so it can be tested independently.";
+
+        mockMvc.perform(withBearer(post("/api/v1/sessions/" + sessionId + "/answers"), token)
+                        .content("{\"text\":\"too short\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        mockMvc.perform(withBearer(post("/api/v1/sessions/" + sessionId + "/answers"), token)
+                        .content("{\"text\":\"" + answer + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.evaluationStatus").value("PENDING"));
+        mockMvc.perform(withBearer(post("/api/v1/sessions/" + sessionId + "/answers"), token)
+                        .content("{\"text\":\"" + answer + "\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DOMAIN_CONFLICT"));
+    }
+
     private MockHttpServletRequestBuilder withBearer(MockHttpServletRequestBuilder request, String token) {
         return request.header("Authorization", "Bearer " + token).contentType("application/json");
     }
