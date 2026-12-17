@@ -1,4 +1,5 @@
 import { useState } from "react";
+import VoiceRecorder from "./VoiceRecorder";
 
 const CONSENT_KEY = "engteach.audioConsent";
 
@@ -26,9 +27,7 @@ export default function VoiceConsent() {
         <input type="checkbox" checked={consented} onChange={(event) => updateConsent(event.target.checked)} />
         I understand where audio is processed and consent to microphone use for this exercise.
       </label>
-      <button type="button" disabled={!consented} onClick={() => setMessage("Voice recording is not enabled in this pilot build.")}>
-        Start voice exercise
-      </button>
+      {consented && <VoiceRecorder />}
       <button className="secondary-button" type="button" onClick={() => updateConsent(false)}>Withdraw consent</button>
       <p aria-live="polite" className="status-message">{message}</p>
       <p className="optional">No retained audio recordings are present to delete. This action does not delete required score history.</p>
