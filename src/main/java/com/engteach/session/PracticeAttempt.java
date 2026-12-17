@@ -10,4 +10,7 @@ public record PracticeAttempt(
         String evaluationStatus,
         OffsetDateTime submittedAt,
         String rubricVersion,
-        String evaluationResultJson) {}
+        String evaluationResultJson,
+        String questionPrompt,
+        String questionCategory,
+        String practiceMode) {}

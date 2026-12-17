@@ -36,6 +36,14 @@ form { background: white; border: 1px solid #e2e8f0; border-radius: 18px; box-sh
 .insight small { color: #52606d; display: block; margin-bottom: 10px; }
 .insight div { align-items: center; display: flex; gap: 14px; }
 .insight button { background: transparent; color: #5268d9; padding: 0; }
+.history-panel { background: white; border: 1px solid #e2e8f0; border-radius: 18px; margin-top: 24px; padding: 24px; }
+.history-panel h2 { margin-top: 0; }
+.history-list { display: grid; gap: 10px; }
+.history-item { align-items: center; border-bottom: 1px solid #e2e8f0; display: flex; gap: 16px; justify-content: space-between; padding: 12px 0; }
+.history-item div { display: grid; gap: 4px; }
+.history-item span { color: #52606d; font-size: .85rem; }
+.attempt-detail { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; margin-top: 18px; padding: 16px; }
+.attempt-detail pre { overflow: auto; white-space: pre-wrap; }
 .entry-panel h2 { margin-top: 0; }
 .filter-label { display: block; margin-bottom: 16px; }
 .recommendation { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 12px; padding: 18px; }

@@ -36,6 +36,9 @@ export type PracticeAttempt = {
   submittedAt: string;
   rubricVersion: string;
   evaluationResultJson: string | null;
+  questionPrompt?: string;
+  questionCategory?: string;
+  practiceMode?: string;
 };
 
 type ApiError = {
@@ -114,4 +117,10 @@ export async function loadHistory(sessionId: string): Promise<PracticeAttempt[]>
   const result = await request<PracticeAttempt[] | ApiError>(`/api/v1/sessions/${sessionId}/history`);
   if (result.status >= 400) throw new Error((result.body as ApiError).message ?? "Unable to load progress");
   return result.body as PracticeAttempt[];
+}
+
+export async function retrySession(sessionId: string): Promise<Session> {
+  const result = await request<Session | ApiError>(`/api/v1/sessions/${sessionId}/retries`, { method: "POST" });
+  if (result.status >= 400) throw new Error((result.body as ApiError).message ?? "Unable to retry practice");
+  return result.body as Session;
 }

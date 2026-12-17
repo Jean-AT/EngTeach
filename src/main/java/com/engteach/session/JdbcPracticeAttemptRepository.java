@@ -15,8 +15,8 @@ import org.springframework.stereotype.Component;
 public final class JdbcPracticeAttemptRepository implements PracticeAttemptRepository {
 
     private static final String ATTEMPT_COLUMNS =
-            "attempt_id, session_id, learner_id, answer_text, evaluation_status, submitted_at, "
-                    + "rubric_version, evaluation_result_json";
+            "a.attempt_id, a.session_id, a.learner_id, a.answer_text, a.evaluation_status, a.submitted_at, "
+                    + "a.rubric_version, a.evaluation_result_json";
 
     private final NamedParameterJdbcTemplate jdbcTemplate;
 
@@ -53,7 +53,8 @@ public final class JdbcPracticeAttemptRepository implements PracticeAttemptRepos
         return jdbcTemplate
                 .query(
                         "SELECT " + ATTEMPT_COLUMNS
-                                + " FROM practice_attempts WHERE session_id = :sessionId AND learner_id = :learnerId",
+                                + ", NULL AS question_prompt, NULL AS question_category, NULL AS practice_mode "
+                                + "FROM practice_attempts a WHERE a.session_id = :sessionId AND a.learner_id = :learnerId",
                         new MapSqlParameterSource()
                                 .addValue("sessionId", sessionId)
                                 .addValue("learnerId", learnerId),
@@ -72,8 +73,12 @@ public final class JdbcPracticeAttemptRepository implements PracticeAttemptRepos
                         + "SELECT parent.session_id, parent.parent_session_id FROM practice_sessions parent "
                         + "JOIN session_chain child ON child.parent_session_id = parent.session_id "
                         + "WHERE parent.learner_id = :learnerId) "
-                        + "SELECT " + ATTEMPT_COLUMNS + " FROM practice_attempts "
-                        + "WHERE session_id IN (SELECT session_id FROM session_chain) ORDER BY submitted_at",
+                        + "SELECT " + ATTEMPT_COLUMNS
+                        + ", q.prompt AS question_prompt, q.category AS question_category, s.practice_mode AS practice_mode "
+                        + "FROM practice_attempts a "
+                        + "JOIN practice_sessions s ON s.session_id = a.session_id "
+                        + "JOIN interview_questions q ON q.question_id = s.question_id "
+                        + "WHERE a.session_id IN (SELECT session_id FROM session_chain) ORDER BY a.submitted_at",
                 new MapSqlParameterSource().addValue("sessionId", sessionId).addValue("learnerId", learnerId),
                 (resultSet, rowNumber) -> map(resultSet));
     }
@@ -87,6 +92,9 @@ public final class JdbcPracticeAttemptRepository implements PracticeAttemptRepos
                 resultSet.getString("evaluation_status"),
                 resultSet.getObject("submitted_at", OffsetDateTime.class),
                 resultSet.getString("rubric_version"),
-                resultSet.getString("evaluation_result_json"));
+                resultSet.getString("evaluation_result_json"),
+                resultSet.getString("question_prompt"),
+                resultSet.getString("question_category"),
+                resultSet.getString("practice_mode"));
     }
 }
