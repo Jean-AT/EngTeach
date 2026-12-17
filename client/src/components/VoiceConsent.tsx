@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import VoiceRecorder from "./VoiceRecorder";
 
 const CONSENT_KEY = "engteach.audioConsent";
@@ -6,6 +6,17 @@ const CONSENT_KEY = "engteach.audioConsent";
 export default function VoiceConsent() {
   const [consented, setConsented] = useState(() => window.localStorage.getItem(CONSENT_KEY) === "accepted");
   const [message, setMessage] = useState("");
+  const [capability, setCapability] = useState<"checking" | "available" | "unsupported" | "denied">("checking");
+
+  useEffect(() => {
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      setCapability("unsupported");
+      return;
+    }
+    navigator.permissions?.query({ name: "microphone" as PermissionName })
+      .then((permission) => setCapability(permission.state === "denied" ? "denied" : "available"))
+      .catch(() => setCapability("available"));
+  }, []);
 
   function updateConsent(accepted: boolean) {
     setConsented(accepted);
@@ -27,7 +38,10 @@ export default function VoiceConsent() {
         <input type="checkbox" checked={consented} onChange={(event) => updateConsent(event.target.checked)} />
         I understand where audio is processed and consent to microphone use for this exercise.
       </label>
-      {consented && <VoiceRecorder />}
+      {capability === "checking" && <p role="status">Checking microphone support…</p>}
+      {capability === "unsupported" && <p role="status">Microphone recording is unavailable here. Typed practice remains available above.</p>}
+      {capability === "denied" && <p role="status">Microphone permission is denied. Typed practice remains available above; change browser permission settings if needed.</p>}
+      {consented && capability === "available" && <VoiceRecorder />}
       <button className="secondary-button" type="button" onClick={() => updateConsent(false)}>Withdraw consent</button>
       <p aria-live="polite" className="status-message">{message}</p>
       <p className="optional">No retained audio recordings are present to delete. This action does not delete required score history.</p>

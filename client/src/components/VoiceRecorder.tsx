@@ -20,7 +20,15 @@ export default function VoiceRecorder() {
       setMessage("This browser does not provide microphone recording.");
       return;
     }
-    const mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    let mediaStream: MediaStream;
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (cause) {
+      setMessage(cause instanceof DOMException && cause.name === "NotAllowedError"
+        ? "Microphone permission was denied. Typed practice remains available."
+        : "Microphone is unavailable. Typed practice remains available.");
+      return;
+    }
     const mimeType = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
     const mediaRecorder = new MediaRecorder(mediaStream, mimeType ? { mimeType } : undefined);
     const chunks: BlobPart[] = [];
