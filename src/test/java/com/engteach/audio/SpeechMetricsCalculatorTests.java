@@ -11,8 +11,8 @@ class SpeechMetricsCalculatorTests {
 
     @Test
     void calculatesRatePausesAndFillersFromRepresentativeFixture() {
-        SpeechMetricsCalculator.SpeechMetrics metrics = calculator.calculate(
-                "Um, I use caching, like, to reduce latency.", 30_000, List.of(800L, 1_200L));
+        SpeechMetricsCalculator.SpeechMetrics metrics =
+                calculator.calculate("Um, I use caching, like, to reduce latency.", 30_000, List.of(800L, 1_200L));
 
         assertThat(metrics.wordCount()).isEqualTo(8);
         assertThat(metrics.wordsPerMinute()).isEqualTo(16.0);
@@ -26,8 +26,7 @@ class SpeechMetricsCalculatorTests {
 
     @Test
     void doesNotTurnTextIntoAnAccentOrPronunciationScore() {
-        SpeechMetricsCalculator.SpeechMetrics metrics = calculator.calculate(
-                "A short answer", 10_000, List.of());
+        SpeechMetricsCalculator.SpeechMetrics metrics = calculator.calculate("A short answer", 10_000, List.of());
 
         assertThat(metrics.pronunciation().score()).isNull();
         assertThat(metrics.pronunciation().evaluated()).isFalse();

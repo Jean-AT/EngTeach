@@ -8,11 +8,11 @@ class TranscriptionServiceTests {
 
     @Test
     void returnsTranscriptAndConfidenceMetadataFromProvider() {
-        TranscriptionProvider fake = request ->
-                new TranscriptionProvider.TranscriptionResult("I use Spring", 0.92, true, "fake");
+        TranscriptionProvider fake =
+                request -> new TranscriptionProvider.TranscriptionResult("I use Spring", 0.92, true, "fake");
 
-        TranscriptionService.TranscriptionOutcome outcome = new TranscriptionService(fake).transcribe(
-                new TranscriptionProvider.TranscriptionRequest(new byte[] {1, 2}, "audio/webm", "en-US"));
+        TranscriptionService.TranscriptionOutcome outcome = new TranscriptionService(fake)
+                .transcribe(new TranscriptionProvider.TranscriptionRequest(new byte[] {1, 2}, "audio/webm", "en-US"));
 
         assertThat(outcome.status()).isEqualTo(TranscriptionService.Status.COMPLETE);
         assertThat(outcome.result().transcript()).isEqualTo("I use Spring");
@@ -27,8 +27,8 @@ class TranscriptionServiceTests {
             throw new TranscriptionProviderException("provider timeout");
         };
 
-        TranscriptionService.TranscriptionOutcome outcome = new TranscriptionService(fake).transcribe(
-                new TranscriptionProvider.TranscriptionRequest(new byte[] {1}, "audio/wav", "en-US"));
+        TranscriptionService.TranscriptionOutcome outcome = new TranscriptionService(fake)
+                .transcribe(new TranscriptionProvider.TranscriptionRequest(new byte[] {1}, "audio/wav", "en-US"));
 
         assertThat(outcome.status()).isEqualTo(TranscriptionService.Status.PROVIDER_UNAVAILABLE);
         assertThat(outcome.result()).isNull();

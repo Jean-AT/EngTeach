@@ -16,8 +16,7 @@ public interface TranscriptionProvider {
         }
     }
 
-    record TranscriptionResult(
-            String transcript, Double confidence, boolean confidenceSupported, String provider) {
+    record TranscriptionResult(String transcript, Double confidence, boolean confidenceSupported, String provider) {
         public TranscriptionResult {
             if (transcript == null || transcript.isBlank()) {
                 throw new IllegalArgumentException("transcript must not be blank");
