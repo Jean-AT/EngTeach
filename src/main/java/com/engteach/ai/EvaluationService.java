@@ -1,5 +1,6 @@
 package com.engteach.ai;
 
+import com.engteach.system.ObservabilityMetrics;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.EnumSet;
@@ -13,6 +14,7 @@ public final class EvaluationService {
     private final AiProvider provider;
     private final EvaluationPromptTemplate promptTemplate;
     private final AiUsageMetrics usageMetrics;
+    private final ObservabilityMetrics observabilityMetrics;
     private final AiProviderResilience resilience =
             new AiProviderResilience(3, 30, Duration.ofMinutes(1), Clock.systemUTC());
 
@@ -20,15 +22,25 @@ public final class EvaluationService {
         this(provider, promptTemplate, new AiUsageMetrics());
     }
 
-    @Autowired
     public EvaluationService(
             AiProvider provider, EvaluationPromptTemplate promptTemplate, AiUsageMetrics usageMetrics) {
+        this(provider, promptTemplate, usageMetrics, new ObservabilityMetrics());
+    }
+
+    @Autowired
+    public EvaluationService(
+            AiProvider provider,
+            EvaluationPromptTemplate promptTemplate,
+            AiUsageMetrics usageMetrics,
+            ObservabilityMetrics observabilityMetrics) {
         this.provider = provider;
         this.promptTemplate = promptTemplate;
         this.usageMetrics = usageMetrics;
+        this.observabilityMetrics = observabilityMetrics;
     }
 
     public EvaluationOutcome evaluate(EvaluationRequest request) {
+        long started = System.nanoTime();
         EvaluationPrompt prompt = promptTemplate.build(request.promptInput());
         EvaluationResult deterministic = DeterministicEvaluator.evaluate(request.answer());
         AiProviderResult providerResult;
@@ -43,6 +55,7 @@ public final class EvaluationService {
             status = EvaluationStatus.RETRYABLE_AI_UNAVAILABLE;
         }
         usageMetrics.record(status == EvaluationStatus.COMPLETE);
+        observabilityMetrics.recordEvaluation(System.nanoTime() - started);
         Set<EvaluationDimension> unavailable = providerResult.content().isBlank()
                 ? EnumSet.of(EvaluationDimension.AI_FEEDBACK)
                 : EnumSet.noneOf(EvaluationDimension.class);
