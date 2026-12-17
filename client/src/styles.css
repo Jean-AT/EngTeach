@@ -50,6 +50,11 @@ form { background: white; border: 1px solid #e2e8f0; border-radius: 18px; box-sh
 .transcript-review { background: white; border: 1px solid #fed7aa; border-radius: 12px; margin-top: 18px; padding: 16px; }
 .transcript-review h3 { margin-top: 0; }
 .transcript-review textarea { min-height: 90px; }
+.voice-feedback { background: white; border: 1px solid #fed7aa; border-radius: 12px; margin-top: 18px; padding: 16px; }
+.voice-feedback h3 { margin-top: 0; }
+.voice-feedback h4 { margin-bottom: 8px; }
+.voice-feedback blockquote { border-left: 3px solid #cbd5e1; margin: 0; padding-left: 12px; }
+.voice-feedback audio { display: block; margin: 10px 0 16px; width: 100%; }
 .consent-label { align-items: flex-start; display: flex; font-weight: 500; gap: 10px; line-height: 1.5; }
 .consent-label input { margin-top: 4px; width: auto; }
 .secondary-button { background: transparent; color: #9a3412; margin-left: 12px; }

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import TranscriptReview from "./TranscriptReview";
+import VoiceFeedback from "./VoiceFeedback";
 
 const MAX_SECONDS = 60;
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
@@ -32,6 +33,7 @@ export default function VoiceRecorder({ onTranscriptApproved }: Props) {
   const [message, setMessage] = useState("");
   const [audio, setAudio] = useState<Blob | null>(null);
   const [transcript, setTranscript] = useState("");
+  const [approvedTranscript, setApprovedTranscript] = useState("");
   const [transcriptionAvailable, setTranscriptionAvailable] = useState(true);
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -135,8 +137,21 @@ export default function VoiceRecorder({ onTranscriptApproved }: Props) {
     speech.current?.stop();
     speech.current = null;
     setTranscript("");
+    setApprovedTranscript("");
     setUploading(false);
     setMessage("Audio action cancelled.");
+  }
+
+  async function approveTranscript(value: string) {
+    if (onTranscriptApproved) await onTranscriptApproved(value);
+    setApprovedTranscript(value);
+  }
+
+  function retry() {
+    setAudio(null);
+    setTranscript("");
+    setApprovedTranscript("");
+    setMessage("Ready to record another answer.");
   }
 
   return (
@@ -148,7 +163,10 @@ export default function VoiceRecorder({ onTranscriptApproved }: Props) {
       <p aria-live="polite" className="status-message">{message}</p>
       {audio && !recording && !transcriptionAvailable && <p role="status">Live transcription is unavailable in this browser. Typed practice remains available.</p>}
       {audio && !recording && transcriptionAvailable && transcript && onTranscriptApproved && (
-        <TranscriptReview originalTranscript={transcript} onApprove={onTranscriptApproved} />
+        <TranscriptReview originalTranscript={transcript} onApprove={approveTranscript} />
+      )}
+      {audio && !recording && approvedTranscript && (
+        <VoiceFeedback audio={audio} transcript={approvedTranscript} durationMillis={duration.current} onRetry={retry} />
       )}
     </div>
   );
