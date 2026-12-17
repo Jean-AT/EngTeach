@@ -8,6 +8,26 @@ export type Profile = {
   preferredPracticeMode: "TYPED" | "VOICE" | "BOTH";
 };
 
+export type Question = {
+  id: string;
+  prompt: string;
+  category: string;
+  role: string;
+  seniority: string;
+  technology: string;
+  difficulty: string;
+  expectedCompetencies: string[];
+  practiceMode: "TYPED" | "VOICE" | "BOTH";
+};
+
+export type Session = {
+  sessionId: string;
+  questionId: string;
+  practiceMode: "TYPED" | "VOICE" | "BOTH";
+  status: "IN_PROGRESS" | "COMPLETED" | "ABANDONED";
+  attemptNumber: number;
+};
+
 type ApiError = {
   code?: string;
   message?: string;
@@ -47,4 +67,26 @@ export async function saveProfile(profile: Profile, existing: boolean): Promise<
   });
   if (result.status >= 400) throw new Error((result.body as ApiError).message ?? "Unable to save profile");
   return result.body as Profile;
+}
+
+export async function loadQuestions(filters: { role?: string; seniority?: string; technology?: string } = {}): Promise<Question[]> {
+  const query = new URLSearchParams(filters).toString();
+  const result = await request<{ items: Question[] }>(`/api/v1/questions${query ? `?${query}` : ""}`);
+  if (result.status >= 400) throw new Error("Unable to load questions");
+  return result.body.items;
+}
+
+export async function startSession(questionId: string, practiceMode: Session["practiceMode"]): Promise<Session> {
+  const result = await request<Session | ApiError>("/api/v1/sessions", {
+    method: "POST",
+    body: JSON.stringify({ questionId, practiceMode }),
+  });
+  if (result.status >= 400) throw new Error((result.body as ApiError).message ?? "Unable to start practice");
+  return result.body as Session;
+}
+
+export async function resumeSession(sessionId: string): Promise<Session> {
+  const result = await request<Session | ApiError>(`/api/v1/sessions/${sessionId}`);
+  if (result.status >= 400) throw new Error((result.body as ApiError).message ?? "Unable to resume practice");
+  return result.body as Session;
 }
