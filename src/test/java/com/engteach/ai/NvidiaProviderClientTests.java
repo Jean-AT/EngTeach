@@ -13,9 +13,17 @@ class NvidiaProviderClientTests {
         NvidiaProviderClient client = new NvidiaProviderClient(
                 RestClient.builder(), new NvidiaProperties("", "https://example.test/v1", "test-model"));
 
-        NvidiaProviderClient.NvidiaHealth health = client.checkHealth();
+        AiProviderHealth health = client.checkHealth();
 
         assertThat(health.status()).isEqualTo("NOT_CONFIGURED");
         assertThat(health.message()).doesNotContain("example.test");
+    }
+
+    @Test
+    void providerReturnsInternalResultTypes() {
+        NvidiaProviderClient client = new NvidiaProviderClient(
+                RestClient.builder(), new NvidiaProperties("", "https://example.test/v1", "test-model"));
+
+        assertThat(client).isInstanceOf(AiProvider.class);
     }
 }
