@@ -28,6 +28,16 @@ export type Session = {
   attemptNumber: number;
 };
 
+export type PracticeAttempt = {
+  attemptId: string;
+  sessionId: string;
+  answerText: string;
+  evaluationStatus: string;
+  submittedAt: string;
+  rubricVersion: string;
+  evaluationResultJson: string | null;
+};
+
 type ApiError = {
   code?: string;
   message?: string;
@@ -98,4 +108,10 @@ export async function submitAnswer(sessionId: string, text: string): Promise<{ a
   });
   if (result.status >= 400) throw new Error((result.body as ApiError).message ?? "Unable to submit answer");
   return result.body as { attemptId: string; evaluationStatus: string };
+}
+
+export async function loadHistory(sessionId: string): Promise<PracticeAttempt[]> {
+  const result = await request<PracticeAttempt[] | ApiError>(`/api/v1/sessions/${sessionId}/history`);
+  if (result.status >= 400) throw new Error((result.body as ApiError).message ?? "Unable to load progress");
+  return result.body as PracticeAttempt[];
 }

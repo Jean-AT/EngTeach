@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { loadProfile, Profile, saveProfile, submitAnswer } from "./api";
 import TypedPracticeDraft from "./components/TypedPracticeDraft";
 import PracticeEntry from "./components/PracticeEntry";
+import ProgressDashboard from "./components/ProgressDashboard";
 
 const initialProfile: Profile = {
   careerRole: "BACKEND_ENGINEER",
@@ -87,6 +88,7 @@ export default function App() {
       </form>
       <TypedPracticeDraft onEvaluate={evaluateAnswer} />
       <PracticeEntry />
+      <ProgressDashboard />
     </main>
   );
 }
