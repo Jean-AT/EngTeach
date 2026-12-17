@@ -30,6 +30,12 @@ form { background: white; border: 1px solid #e2e8f0; border-radius: 18px; box-sh
 .dashboard-panel { background: white; border: 1px solid #e2e8f0; border-radius: 18px; margin-top: 24px; padding: 24px; }
 .dashboard-panel h2 { margin-top: 0; }
 .dashboard-note { color: #52606d; line-height: 1.5; }
+.insight-list { display: grid; gap: 12px; margin-top: 20px; }
+.insight { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; }
+.insight p { line-height: 1.5; margin: 8px 0; }
+.insight small { color: #52606d; display: block; margin-bottom: 10px; }
+.insight div { align-items: center; display: flex; gap: 14px; }
+.insight button { background: transparent; color: #5268d9; padding: 0; }
 .entry-panel h2 { margin-top: 0; }
 .filter-label { display: block; margin-bottom: 16px; }
 .recommendation { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 12px; padding: 18px; }

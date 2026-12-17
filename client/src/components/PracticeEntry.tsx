@@ -45,7 +45,7 @@ export default function PracticeEntry() {
   }
 
   return (
-    <section className="entry-panel" aria-labelledby="practice-entry-heading">
+    <section className="entry-panel" id="practice-entry" aria-labelledby="practice-entry-heading">
       <p className="eyebrow">DAILY PRACTICE</p>
       <h2 id="practice-entry-heading">Choose your next question</h2>
       {state === "loading" && <p aria-live="polite" role="status">Loading recommendations…</p>}
