@@ -79,6 +79,11 @@ The Compose service uses the database variables from `.env` and persists data in
 The client shell, deployment target, resource contracts, state model, and secret boundary are
 documented in [docs/mvp-client-api-contract.md](docs/mvp-client-api-contract.md).
 
+Architecture, API examples, NVIDIA configuration guidance, and troubleshooting are documented in
+[docs/architecture.md](docs/architecture.md), [docs/api-usage.md](docs/api-usage.md), and
+[docs/troubleshooting.md](docs/troubleshooting.md). The deployable pilot workflow is in
+[docs/pilot-deployment.md](docs/pilot-deployment.md).
+
 ### Learner identity
 
 The MVP uses stateless signed bearer tokens so a learner identity can survive across sessions
