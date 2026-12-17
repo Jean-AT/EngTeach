@@ -1,5 +1,7 @@
 package com.engteach.ai;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.EnumSet;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -9,6 +11,8 @@ public final class EvaluationService {
 
     private final AiProvider provider;
     private final EvaluationPromptTemplate promptTemplate;
+    private final AiProviderResilience resilience =
+            new AiProviderResilience(3, 30, Duration.ofMinutes(1), Clock.systemUTC());
 
     public EvaluationService(AiProvider provider, EvaluationPromptTemplate promptTemplate) {
         this.provider = provider;
@@ -18,8 +22,17 @@ public final class EvaluationService {
     public EvaluationOutcome evaluate(EvaluationRequest request) {
         EvaluationPrompt prompt = promptTemplate.build(request.promptInput());
         EvaluationResult deterministic = DeterministicEvaluator.evaluate(request.answer());
-        AiProviderResult providerResult = provider.complete(new AiProviderRequest(
-                prompt.version(), prompt.systemInstructions(), prompt.userContent(), request.maxTokens()));
+        AiProviderResult providerResult;
+        EvaluationStatus status = EvaluationStatus.COMPLETE;
+        try {
+            providerResult = resilience.execute(
+                    request.idempotencyKey(),
+                    () -> provider.complete(new AiProviderRequest(
+                            prompt.version(), prompt.systemInstructions(), prompt.userContent(), request.maxTokens())));
+        } catch (RetryableAiProviderException | AiRateLimitException exception) {
+            providerResult = new AiProviderResult("", "unavailable");
+            status = EvaluationStatus.RETRYABLE_AI_UNAVAILABLE;
+        }
         Set<EvaluationDimension> unavailable = providerResult.content().isBlank()
                 ? EnumSet.of(EvaluationDimension.AI_FEEDBACK)
                 : EnumSet.noneOf(EvaluationDimension.class);
@@ -27,6 +40,7 @@ public final class EvaluationService {
                 deterministic,
                 EnumSet.complementOf(EnumSet.of(EvaluationDimension.PRONUNCIATION)),
                 unavailable,
+                status,
                 new EvaluationTrace(EvaluationRubric.SCHEMA_VERSION, prompt.version(), providerResult.provider()));
     }
 
@@ -40,12 +54,23 @@ public final class EvaluationService {
     }
 
     public record EvaluationRequest(
-            EvaluationPromptTemplate.EvaluationInput promptInput, String answer, int maxTokens) {}
+            EvaluationPromptTemplate.EvaluationInput promptInput, String answer, int maxTokens) {
+
+        public String idempotencyKey() {
+            return promptInput.questionPrompt() + "\u0000" + answer;
+        }
+    }
+
+    public enum EvaluationStatus {
+        COMPLETE,
+        RETRYABLE_AI_UNAVAILABLE
+    }
 
     public record EvaluationOutcome(
             EvaluationResult result,
             Set<EvaluationDimension> evaluatedDimensions,
             Set<EvaluationDimension> unavailableDimensions,
+            EvaluationStatus status,
             EvaluationTrace trace) {}
 
     public record EvaluationTrace(String rubricVersion, String promptVersion, String modelVersion) {}
