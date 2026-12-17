@@ -7,6 +7,11 @@ header { margin-bottom: 32px; }
 h1 { font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.05; margin: 12px 0; }
 header p:not(.eyebrow) { color: #52606d; font-size: 1.05rem; line-height: 1.6; }
 form { background: white; border: 1px solid #e2e8f0; border-radius: 18px; box-shadow: 0 14px 40px #22304a12; display: grid; gap: 20px; padding: 28px; }
+.practice-panel { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 18px; margin-top: 24px; padding: 24px; }
+.practice-panel form { box-shadow: none; padding: 0; }
+.practice-panel h2 { margin: 8px 0; }
+.practice-panel textarea { background: white; }
+.status-message { min-height: 1.4em; }
 label, legend { font-weight: 650; }
 select, input:not([type="radio"]), textarea { border: 1px solid #cbd5e1; border-radius: 10px; display: block; font: inherit; margin-top: 8px; padding: 12px; width: 100%; }
 textarea { min-height: 120px; resize: vertical; }
