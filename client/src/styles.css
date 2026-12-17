@@ -44,6 +44,11 @@ form { background: white; border: 1px solid #e2e8f0; border-radius: 18px; box-sh
 .history-item span { color: #52606d; font-size: .85rem; }
 .attempt-detail { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; margin-top: 18px; padding: 16px; }
 .attempt-detail pre { overflow: auto; white-space: pre-wrap; }
+.voice-consent { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 18px; margin-top: 24px; padding: 24px; }
+.voice-consent h2 { margin-top: 0; }
+.consent-label { align-items: flex-start; display: flex; font-weight: 500; gap: 10px; line-height: 1.5; }
+.consent-label input { margin-top: 4px; width: auto; }
+.secondary-button { background: transparent; color: #9a3412; margin-left: 12px; }
 .entry-panel h2 { margin-top: 0; }
 .filter-label { display: block; margin-bottom: 16px; }
 .recommendation { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 12px; padding: 18px; }

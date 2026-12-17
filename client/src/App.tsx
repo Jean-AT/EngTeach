@@ -4,6 +4,7 @@ import TypedPracticeDraft from "./components/TypedPracticeDraft";
 import PracticeEntry from "./components/PracticeEntry";
 import ProgressDashboard from "./components/ProgressDashboard";
 import PracticeHistory from "./components/PracticeHistory";
+import VoiceConsent from "./components/VoiceConsent";
 
 const initialProfile: Profile = {
   careerRole: "BACKEND_ENGINEER",
@@ -91,6 +92,7 @@ export default function App() {
       <PracticeEntry />
       <ProgressDashboard />
       <PracticeHistory />
+      <VoiceConsent />
     </main>
   );
 }
