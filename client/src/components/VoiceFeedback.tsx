@@ -5,9 +5,10 @@ type Props = {
   transcript: string;
   durationMillis: number;
   onRetry: () => void;
+  onDelete: () => void;
 };
 
-export default function VoiceFeedback({ audio, transcript, durationMillis, onRetry }: Props) {
+export default function VoiceFeedback({ audio, transcript, durationMillis, onRetry, onDelete }: Props) {
   const [audioUrl, setAudioUrl] = useState("");
 
   useEffect(() => {
@@ -45,6 +46,7 @@ export default function VoiceFeedback({ audio, transcript, durationMillis, onRet
       <div>
         <button type="button" onClick={onRetry}>Record another answer</button>
         <button className="secondary-button" type="button" onClick={switchToTyping}>Switch to typing</button>
+        <button className="secondary-button" type="button" onClick={onDelete}>Delete recording</button>
       </div>
     </section>
   );

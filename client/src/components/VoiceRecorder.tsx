@@ -154,6 +154,13 @@ export default function VoiceRecorder({ onTranscriptApproved }: Props) {
     setMessage("Ready to record another answer.");
   }
 
+  function deleteRecording() {
+    setAudio(null);
+    setTranscript("");
+    setApprovedTranscript("");
+    setMessage("Recording deleted. Your score history was not changed.");
+  }
+
   return (
     <div className="voice-recorder">
       {!recording && <button type="button" disabled={uploading} onClick={start}>Record audio</button>}
@@ -166,7 +173,13 @@ export default function VoiceRecorder({ onTranscriptApproved }: Props) {
         <TranscriptReview originalTranscript={transcript} onApprove={approveTranscript} />
       )}
       {audio && !recording && approvedTranscript && (
-        <VoiceFeedback audio={audio} transcript={approvedTranscript} durationMillis={duration.current} onRetry={retry} />
+        <VoiceFeedback
+          audio={audio}
+          transcript={approvedTranscript}
+          durationMillis={duration.current}
+          onRetry={retry}
+          onDelete={deleteRecording}
+        />
       )}
     </div>
   );
