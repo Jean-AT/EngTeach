@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import FeedbackPanel from "./FeedbackPanel";
 
 type FeedbackState = "idle" | "loading" | "success" | "failure";
 
@@ -54,6 +55,7 @@ export default function TypedPracticeDraft({ onEvaluate }: Props) {
           {feedbackState === "failure" && "Feedback is temporarily unavailable. Your answer is saved; try again later."}
         </p>
       </form>
+      <FeedbackPanel feedback={null} />
     </section>
   );
 }
