@@ -12,18 +12,22 @@ import org.springframework.stereotype.Component;
 @Component
 public final class JdbcQuestionRepository implements QuestionRepository {
 
-    private static final String FIND_ACTIVE_SQL =
+    private static final String ACTIVE_QUESTIONS =
             """
             SELECT question_id, prompt, category, career_role, seniority, technology, difficulty,
                    expected_competencies, practice_mode, answer_guidance
             FROM interview_questions
             WHERE active = TRUE
-              AND (:category IS NULL OR category = :category)
-              AND (:role IS NULL OR career_role = :role)
-              AND (:seniority IS NULL OR seniority = :seniority)
-              AND (:technology IS NULL OR LOWER(technology) = LOWER(:technology))
-              AND (:difficulty IS NULL OR difficulty = :difficulty)
-              AND (:practiceMode IS NULL OR practice_mode = :practiceMode)
+            """;
+
+    private static final String FIND_ACTIVE_SQL = ACTIVE_QUESTIONS
+            + """
+              AND category = COALESCE(:category, category)
+              AND career_role = COALESCE(:role, career_role)
+              AND seniority = COALESCE(:seniority, seniority)
+              AND LOWER(technology) = LOWER(COALESCE(:technology, technology))
+              AND difficulty = COALESCE(:difficulty, difficulty)
+              AND (practice_mode = COALESCE(:practiceMode, practice_mode) OR practice_mode = 'BOTH')
             ORDER BY question_id
             """;
 
@@ -42,8 +46,18 @@ public final class JdbcQuestionRepository implements QuestionRepository {
                 .addValue("technology", filter.technology())
                 .addValue("difficulty", value(filter.difficulty()))
                 .addValue("practiceMode", value(filter.practiceMode()));
+        return query(FIND_ACTIVE_SQL, parameters);
+    }
+
+    @Override
+    public Optional<InterviewQuestion> findActiveById(String questionId) {
+        return query(ACTIVE_QUESTIONS + "AND question_id = :id", new MapSqlParameterSource("id", questionId)).stream()
+                .findFirst();
+    }
+
+    private List<InterviewQuestion> query(String sql, MapSqlParameterSource parameters) {
         return jdbcTemplate.query(
-                FIND_ACTIVE_SQL,
+                sql,
                 parameters,
                 (resultSet, rowNumber) -> new InterviewQuestion(
                         resultSet.getString("question_id"),
@@ -56,13 +70,6 @@ public final class JdbcQuestionRepository implements QuestionRepository {
                         List.of(resultSet.getString("expected_competencies").split(";")),
                         PracticeMode.valueOf(resultSet.getString("practice_mode")),
                         resultSet.getString("answer_guidance")));
-    }
-
-    @Override
-    public Optional<InterviewQuestion> findActiveById(String questionId) {
-        return findActive(new QuestionFilter(null, null, null, null, null, null)).stream()
-                .filter(question -> question.id().equals(questionId))
-                .findFirst();
     }
 
     private static String value(Enum<?> value) {

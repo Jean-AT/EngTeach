@@ -1,5 +1,6 @@
 package com.engteach.profile;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -7,12 +8,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.engteach.identity.LearnerTokenService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -28,6 +32,9 @@ class LearnerProfileIntegrationTests {
 
     @Autowired
     private LearnerTokenService tokenService;
+
+    @Autowired
+    private NamedParameterJdbcTemplate jdbc;
 
     private String token;
 
@@ -61,6 +68,24 @@ class LearnerProfileIntegrationTests {
         mockMvc.perform(withBearer(put("/api/v1/learner/profile"), updated))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.preferredPracticeMode").value("VOICE"));
+    }
+
+    @Test
+    void newRepositoryReadsSavedProfileAndDuplicateCreationDoesNotOverwriteIt() throws Exception {
+        String profile =
+                """
+                {"careerRole":"BACKEND_ENGINEER","seniority":"MID","technologies":["Java","Spring, Boot","C++"],
+                 "englishLevel":"B2","goals":"Explain systems","preferredPracticeMode":"BOTH"}
+                """;
+        token = tokenService.issueToken("persistent-profile");
+        mockMvc.perform(withBearer(post("/api/v1/learner/profile"), profile)).andExpect(status().isCreated());
+        mockMvc.perform(withBearer(post("/api/v1/learner/profile"), profile.replace("BOTH", "VOICE")))
+                .andExpect(status().isConflict());
+        var stored = new JdbcLearnerProfileRepository(jdbc, new ObjectMapper())
+                .findByLearnerId("persistent-profile")
+                .orElseThrow();
+        assertThat(stored.technologies()).isEqualTo(List.of("Java", "Spring, Boot", "C++"));
+        assertThat(stored.preferredPracticeMode()).isEqualTo(PracticeMode.BOTH);
     }
 
     @Test
