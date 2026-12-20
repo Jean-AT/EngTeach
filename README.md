@@ -17,6 +17,7 @@ endpoints.
 | `DATABASE_URL` | Yes | JDBC database URL |
 | `DATABASE_USERNAME` | Yes | Database username |
 | `DATABASE_PASSWORD` | Yes | Database password |
+| `ENGTEACH_IDENTITY_SECRET` | Yes | Server-side signing key for learner access |
 
 ### Local development
 
@@ -37,6 +38,24 @@ set +a
 ```
 
 The local `.env` file is ignored by Git. Never commit real credentials.
+
+### Local interview practice
+
+Start PostgreSQL and set the database variables above. Set a unique `ENGTEACH_IDENTITY_SECRET`
+and reuse it between launches so returning browsers can access their own profiles. Then run
+
+```bash
+SPRING_PROFILES_ACTIVE=pilot ./gradlew bootRun
+```
+
+In a second terminal, start the [web client](client/README.md) and visit
+[localhost:5173](http://localhost:5173). The local `pilot` profile binds to loopback and offers
+**Start as a new participant**. Each participant gets a fresh random identity. The signup
+endpoint is disabled in production. Keep the same browser profile to return to your answers.
+
+The pilot can run without an NVIDIA key. Local notes and example answers remain available.
+Only a validated provider response supplies language scores. Browser speech recognition is
+optional and learners can review or type the transcript before submitting.
 
 ### Production
 

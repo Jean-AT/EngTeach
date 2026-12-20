@@ -1,53 +1,33 @@
 import { useEffect, useState } from "react";
+import type { PracticeAttempt } from "../api";
 
-type Props = {
-  audio: Blob;
-  transcript: string;
-  durationMillis: number;
-  onRetry: () => void;
-  onDelete: () => void;
-};
-
-export default function VoiceFeedback({ audio, transcript, durationMillis, onRetry, onDelete }: Props) {
-  const [audioUrl, setAudioUrl] = useState("");
-
+export function RecordingPreview({ audio }: { audio: Blob }) {
+  const [url, setUrl] = useState("");
   useEffect(() => {
-    const url = URL.createObjectURL(audio);
-    setAudioUrl(url);
-    return () => URL.revokeObjectURL(url);
+    const preview = URL.createObjectURL(audio);
+    setUrl(preview);
+    return () => URL.revokeObjectURL(preview);
   }, [audio]);
+  return url ? <audio aria-label="Replay recording" controls src={url} /> : null;
+}
 
-  const words = transcript.trim() ? transcript.trim().split(/\s+/).length : 0;
-  const wordsPerMinute = durationMillis > 0 ? Math.round((words * 60_000) / durationMillis) : 0;
+export function pace(attempt: PracticeAttempt, words: number) {
+  return attempt.durationMillis && attempt.durationMillis >= 3000
+    ? Math.round(words * 60000 / attempt.durationMillis) : null;
+}
 
-  function switchToTyping() {
-    document.getElementById("typed-answer")?.focus();
-  }
+type Props = { attempt: PracticeAttempt; words: number; audio?: Blob; onDelete: () => void };
 
-  return (
-    <section className="voice-feedback" aria-labelledby="voice-feedback-heading">
-      <h3 id="voice-feedback-heading">Voice feedback</h3>
-      <div className="feedback-columns">
-        <div>
-          <h4>Transcript evaluation</h4>
-          <p>Your approved transcript was sent for text evaluation:</p>
-          <blockquote>{transcript}</blockquote>
-        </div>
-        <div>
-          <h4>Speech metrics</h4>
-          <ul>
-            <li>Speaking rate: {wordsPerMinute} words per minute</li>
-            <li>Pronunciation: Not evaluated</li>
-          </ul>
-        </div>
-      </div>
-      <label htmlFor="voice-replay">Replay your recording while it is available</label>
-      <audio id="voice-replay" controls src={audioUrl}>Audio replay is unavailable in this browser.</audio>
-      <div>
-        <button type="button" onClick={onRetry}>Record another answer</button>
-        <button className="secondary-button" type="button" onClick={switchToTyping}>Switch to typing</button>
-        <button className="secondary-button" type="button" onClick={onDelete}>Delete recording</button>
-      </div>
-    </section>
-  );
+export default function VoiceFeedback({ attempt, words, audio, onDelete }: Props) {
+  const rate = pace(attempt, words);
+  return <div className="stack">
+    <h3>Voice practice</h3>
+    {attempt.durationMillis && <p>{(attempt.durationMillis / 1000).toFixed(1)} seconds recorded
+      {rate !== null && <> · About {rate} words per minute based on your approved transcript</>}</p>}
+    <small>Pronunciation and pauses were not evaluated. Editing the transcript can change the estimated pace.</small>
+    {audio ? <>
+      <RecordingPreview audio={audio} />
+      <div><button className="link" onClick={onDelete}>Delete recording</button></div>
+    </> : <small>Only the approved transcript and timing are saved in History.</small>}
+  </div>;
 }

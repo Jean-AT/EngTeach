@@ -8,17 +8,20 @@ All application endpoints use the `/api/v1` prefix. Protected endpoints require 
 BASE_URL=${BASE_URL:-http://localhost:8080}
 TOKEN=${TOKEN:?TOKEN is required}
 
-curl --fail "$BASE_URL/api/v1/profile" -H "Authorization: Bearer $TOKEN"
+curl --fail "$BASE_URL/api/v1/learner/profile" -H "Authorization: Bearer $TOKEN"
 
-curl --fail "$BASE_URL/api/v1/sessions" \
+SESSION_ID=$(curl --fail --silent "$BASE_URL/api/v1/sessions" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"questionId":"q-java-solid","practiceMode":"TYPED"}'
+  -d '{"questionId":"q-java-solid","practiceMode":"TYPED"}' | jq -r .sessionId)
 
-curl --fail "$BASE_URL/api/v1/sessions/{sessionId}/answers" \
+curl --fail "$BASE_URL/api/v1/sessions/$SESSION_ID/answers" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"text":"Dependency inversion keeps policy independent from implementation details."}'
 
-curl --fail "$BASE_URL/api/v1/sessions/{sessionId}/history" \
+curl --fail -X POST "$BASE_URL/api/v1/sessions/$SESSION_ID/feedback" \
+  -H "Authorization: Bearer $TOKEN"
+
+curl --fail "$BASE_URL/api/v1/sessions/history" \
   -H "Authorization: Bearer $TOKEN"
 ```
 

@@ -1,47 +1,25 @@
 import { useState } from "react";
+import { AnswerLength } from "./TypedPracticeDraft";
 
-type Props = {
-  originalTranscript: string;
-  onApprove: (transcript: string) => Promise<void>;
-};
+type Props = { transcript: string; busy: boolean; onApprove: (text: string) => void };
 
-export default function TranscriptReview({ originalTranscript, onApprove }: Props) {
-  const [correction, setCorrection] = useState(originalTranscript);
-  const [state, setState] = useState<"idle" | "submitting" | "approved" | "failure">("idle");
+export default function TranscriptReview({ transcript, busy, onApprove }: Props) {
+  // Late final recognition results can fill an untouched field, never replace a learner's edits.
+  const [edited, setEdited] = useState<string | null>(null);
+  const value = edited ?? transcript;
+  const length = value.trim().length;
 
-  async function approve() {
-    if (!correction.trim()) return;
-    setState("submitting");
-    try {
-      await onApprove(correction.trim());
-      setState("approved");
-    } catch {
-      setState("failure");
-    }
-  }
-
-  return (
-    <section className="transcript-review" aria-labelledby="transcript-review-heading">
-      <h3 id="transcript-review-heading">Review your transcript</h3>
-      <p className="optional">Correct wording before evaluation. Corrections change the text used for language feedback; they do not claim to improve pronunciation.</p>
-      <label htmlFor="original-transcript">Original transcript</label>
-      <textarea id="original-transcript" readOnly value={originalTranscript} />
-      <label htmlFor="corrected-transcript">Your corrected transcript</label>
-      <textarea
-        id="corrected-transcript"
-        value={correction}
-        onChange={(event) => {
-          setCorrection(event.target.value);
-          setState("idle");
-        }}
-      />
-      <button type="button" disabled={!correction.trim() || state === "submitting" || state === "approved"} onClick={approve}>
-        {state === "submitting" ? "Submitting approved transcript…" : state === "approved" ? "Transcript sent for evaluation" : "Approve transcript and evaluate"}
-      </button>
-      <p aria-live="polite" className="status-message">
-        {state === "failure" && "Evaluation is temporarily unavailable. Your correction is still here; try again."}
-        {state === "approved" && "Evaluation uses your corrected transcript."}
-      </p>
-    </section>
-  );
+  return <form className="stack" onSubmit={event => {
+    event.preventDefault();
+    if (length >= 20 && length <= 5000 && !busy) onApprove(value.trim());
+  }}>
+    <h3>Review your transcript</h3>
+    {transcript ? <details><summary>Original transcript</summary><blockquote>{transcript}</blockquote></details>
+      : <p role="status">No speech text was received. Play the recording and type what you said below.</p>}
+    <label>Approved transcript<textarea rows={5} required value={value} disabled={busy} aria-describedby="length"
+      placeholder="Type or correct what you said in English…" maxLength={5000}
+      onChange={event => setEdited(event.target.value)} /></label>
+    <AnswerLength value={value} />
+    <div className="actions"><button type="submit" disabled={busy || length < 20 || length > 5000}>Approve transcript and get feedback</button></div>
+  </form>;
 }

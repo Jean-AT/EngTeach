@@ -1,66 +1,44 @@
-import { FormEvent, useState } from "react";
-import FeedbackPanel from "./FeedbackPanel";
-import AttemptComparison from "./AttemptComparison";
+import { useState } from "react";
 
-type FeedbackState = "idle" | "loading" | "success" | "failure";
+type Props = { storageKey: string; busy: boolean; onSubmit: (text: string) => void };
 
-type Props = {
-  onEvaluate?: (answer: string) => Promise<void>;
-};
+export function AnswerLength({ value }: { value: string }) {
+  const length = value.trim().length;
+  return <small id="length" className={length > 0 && length < 20 ? "hint" : ""}>
+    {length < 20 ? (20 - length) + " more characters needed" : length + " / 5,000 characters"}
+  </small>;
+}
 
-const DRAFT_KEY = "engteach.typedAnswerDraft";
-
-export default function TypedPracticeDraft({ onEvaluate }: Props) {
-  const [answer, setAnswer] = useState(() => window.localStorage.getItem(DRAFT_KEY) ?? "");
-  const [feedbackState, setFeedbackState] = useState<FeedbackState>("idle");
-
-  function updateAnswer(value: string) {
+export default function TypedPracticeDraft({ storageKey, busy, onSubmit }: Props) {
+  const [answer, setAnswer] = useState(() => localStorage.getItem(storageKey) ?? "");
+  const [saved, setSaved] = useState(Boolean(answer));
+  function update(value: string) {
     setAnswer(value);
-    window.localStorage.setItem(DRAFT_KEY, value);
-  }
-
-  async function requestFeedback(event: FormEvent) {
-    event.preventDefault();
-    if (!onEvaluate || !answer.trim()) return;
-    setFeedbackState("loading");
     try {
-      await onEvaluate(answer);
-      setFeedbackState("success");
+      if (value.trim()) localStorage.setItem(storageKey, value);
+      else localStorage.removeItem(storageKey);
+      setSaved(Boolean(value.trim()));
     } catch {
-      // Keep the draft in localStorage so provider or network failures cannot erase the answer.
-      setFeedbackState("failure");
+      setSaved(false);
     }
   }
 
-  return (
-    <section className="practice-panel" aria-labelledby="typed-practice-heading">
-      <p className="eyebrow">TYPED PRACTICE</p>
-      <h2 id="typed-practice-heading">Your answer</h2>
-      <p id="typed-practice-help">Keyboard-only practice is available even when microphone access is unavailable.</p>
-      <p className="privacy-notice" id="ai-processing-notice">
-        When you request feedback, your submitted answer and the current question may be processed by our AI provider.
-      </p>
-      <form onSubmit={requestFeedback}>
-        <label htmlFor="typed-answer">Answer</label>
-        <textarea
-          id="typed-answer"
-          aria-describedby="typed-practice-help"
-          value={answer}
-          onChange={(event) => updateAnswer(event.target.value)}
-          placeholder="Write your answer here"
-        />
-        {onEvaluate && (
-          <button disabled={feedbackState === "loading" || !answer.trim()} type="submit">
-            {feedbackState === "loading" ? "Getting feedback…" : "Get feedback"}
-          </button>
-        )}
-        <p aria-live="polite" className="status-message">
-          {feedbackState === "success" && "Feedback is ready."}
-          {feedbackState === "failure" && "Feedback is temporarily unavailable. Your answer is saved; try again later."}
-        </p>
-      </form>
-      <FeedbackPanel feedback={null} />
-      <AttemptComparison comparison={null} />
-    </section>
-  );
+  return <form className="stack" onSubmit={event => {
+    event.preventDefault();
+    if (!busy && answer.trim().length >= 20) onSubmit(answer.trim());
+  }}>
+    <label>Your answer<textarea id="typed-answer" rows={6} aria-describedby="length" required maxLength={5000}
+      value={answer} disabled={busy} placeholder="Write your answer in English. Start with your main idea…"
+      onChange={event => update(event.target.value)} /></label>
+    <div className="section-title">
+      <AnswerLength value={answer} />
+      <small role="status">{saved ? "Draft saved on this device" : answer.trim() ? "Keep this page open to preserve your draft" : ""}</small>
+    </div>
+    <div className="actions">
+      <button type="submit" disabled={busy || answer.trim().length < 20}>Get feedback <span aria-hidden="true">→</span></button>
+      {answer && <button className="link" type="button" disabled={busy} onClick={() => {
+        if (window.confirm("Clear the draft for this question?")) update("");
+      }}>Clear draft</button>}
+    </div>
+  </form>;
 }

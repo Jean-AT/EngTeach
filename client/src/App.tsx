@@ -1,98 +1,137 @@
 import { FormEvent, useEffect, useState } from "react";
-import { loadProfile, Profile, saveProfile, submitAnswer } from "./api";
-import TypedPracticeDraft from "./components/TypedPracticeDraft";
-import PracticeEntry from "./components/PracticeEntry";
-import ProgressDashboard from "./components/ProgressDashboard";
-import PracticeHistory from "./components/PracticeHistory";
-import VoiceConsent from "./components/VoiceConsent";
+import { ApiError, capabilities, Capabilities, identityKey, loadProfile, messageOf, Profile, startParticipant } from "./api";
+import ProfileForm from "./components/ProfileForm";
+import Workspace from "./components/Workspace";
 
-const initialProfile: Profile = {
-  careerRole: "BACKEND_ENGINEER",
-  seniority: "JUNIOR",
-  technologies: [],
-  englishLevel: "B1",
-  goals: "",
-  preferredPracticeMode: "TYPED",
-};
+function Brand() {
+  return <div className="brand">
+    <svg viewBox="0 0 36 36" width="34" height="34" fill="none" aria-hidden="true">
+      <rect width="36" height="36" rx="11" fill="currentColor" />
+      <path d="M10 12h16m-16 6h11m-11 6h7" stroke="white" strokeWidth="3" strokeLinecap="round" />
+      <path d="m22 24 2 2 4-5" stroke="#a8ffde" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+    EngTeach
+  </div>;
+}
 
-const roles = ["BACKEND_ENGINEER", "FRONTEND_ENGINEER", "FULLSTACK_ENGINEER", "DATA_ENGINEER", "DEVOPS_ENGINEER", "QA_ENGINEER", "PRODUCT_MANAGER", "OTHER"];
-const seniorities = ["STUDENT", "JUNIOR", "MID", "SENIOR", "LEAD"];
-const englishLevels = ["A1", "A2", "B1", "B2", "C1", "C2"];
+type Page = "loading" | "access" | "onboarding" | "workspace" | "unavailable";
 
 export default function App() {
-  const [profile, setProfile] = useState<Profile>(initialProfile);
-  const [existing, setExisting] = useState(false);
-  const [state, setState] = useState<"loading" | "ready" | "saving" | "saved" | "failure">("loading");
+  const [page, setPage] = useState<Page>("loading");
+  const [config, setConfig] = useState<Capabilities>();
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [canRestore, setCanRestore] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    loadProfile()
-      .then((saved) => {
-        if (saved) {
-          setProfile({ ...saved, technologies: saved.technologies ?? [] });
-          setExisting(true);
+    let active = true;
+    async function initialize() {
+      setPage("loading");
+      setError("");
+      try {
+        const info = await capabilities();
+        if (!active) return;
+        setConfig(info);
+        const token = localStorage.getItem(identityKey);
+        if (!token) {
+          setPage("access");
+          return;
         }
-        setState("ready");
-      })
-      .catch((cause: Error) => {
-        setError(cause.message);
-        setState("failure");
-      });
+        const saved = await loadProfile(token);
+        if (!active) return;
+        setCanRestore(!saved && info.pilotEnabled && import.meta.env.VITE_PILOT_PROFILE_IMPORT === "true");
+        setProfile(saved);
+        setPage(saved ? "workspace" : "onboarding");
+      } catch (cause) {
+        if (!active) return;
+        setError(messageOf(cause));
+        setPage(cause instanceof ApiError && cause.status === 401 ? "access" : "unavailable");
+      }
+    }
+    initialize();
+    return () => { active = false; };
+  }, [reload]);
+
+  useEffect(() => {
+    function handleParticipantChange(event: StorageEvent) {
+      if (event.key === identityKey || event.key === null) window.location.reload();
+    }
+    window.addEventListener("storage", handleParticipantChange);
+    return () => window.removeEventListener("storage", handleParticipantChange);
   }, []);
 
-  function update(field: keyof Profile, value: string | string[]) {
-    setProfile((current) => ({ ...current, [field]: value }));
-  }
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setState("saving");
+  async function enter(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    const supplied = event ? String(new FormData(event.currentTarget).get("token")).trim() : "";
     setError("");
+    setNotice("");
+    setBusy(true);
     try {
-      const saved = await saveProfile(profile, existing);
+      if (event && !supplied) throw new ApiError(400, "Enter your access token.");
+      const token = supplied || (await startParticipant()).token;
+      const saved = supplied ? await loadProfile(token) : null;
+      localStorage.setItem(identityKey, token);
+      setCanRestore(Boolean(supplied && !saved && config?.pilotEnabled && import.meta.env.VITE_PILOT_PROFILE_IMPORT === "true"));
       setProfile(saved);
-      setExisting(true);
-      setState("saved");
+      setPage(saved ? "workspace" : "onboarding");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to save profile");
-      setState("failure");
+      setError(messageOf(cause));
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function evaluateAnswer(answer: string) {
-    const sessionId = window.localStorage.getItem("engteach.activeSessionId");
-    if (!sessionId) throw new Error("Start a practice session before submitting an answer");
-    await submitAnswer(sessionId, answer);
+  function signOut() {
+    if (!window.confirm("Switch participant? This clears access on this device. You will need your original access token to return. Saved answers stay in your history.")) return;
+    localStorage.removeItem(identityKey);
+    setProfile(null);
+    setError("");
+    setNotice("This browser is ready for another participant.");
+    setPage("access");
   }
 
-  if (state === "loading") return <main className="shell"><p aria-live="polite" role="status">Loading your profile…</p></main>;
-  if (state === "failure" && !profile.goals) {
-    return <main className="shell"><div className="error" role="alert">{error}</div><button onClick={() => window.location.reload()}>Try again</button></main>;
+  if (page === "workspace" && profile && config) {
+    return <Workspace profile={profile} onProfile={setProfile} config={config} brand={<Brand />}
+      initialNotice={notice} onSignOut={signOut} />;
   }
 
-  return (
-    <main className="shell">
-      <header>
-        <p className="eyebrow">ENGTEACH · ONBOARDING</p>
-        <h1>Make practice fit your career.</h1>
-        <p>Tell us what you want to practice. You can add microphone access later; typed practice is always available.</p>
-      </header>
-      <form onSubmit={submit}>
-        <label>Career role<select value={profile.careerRole} onChange={(event) => update("careerRole", event.target.value)}>{roles.map((role) => <option key={role}>{role}</option>)}</select></label>
-        <label>Seniority<select value={profile.seniority} onChange={(event) => update("seniority", event.target.value)}>{seniorities.map((value) => <option key={value}>{value}</option>)}</select></label>
-        <label>Technologies<input value={profile.technologies.join(", ")} onChange={(event) => update("technologies", event.target.value.split(",").map((value) => value.trim()).filter(Boolean))} placeholder="Java, Spring, React" /></label>
-        <label>English level<select value={profile.englishLevel} onChange={(event) => update("englishLevel", event.target.value)}>{englishLevels.map((value) => <option key={value}>{value}</option>)}</select></label>
-        <label>Goals<textarea required minLength={1} maxLength={1000} value={profile.goals} onChange={(event) => update("goals", event.target.value)} placeholder="What do you want to communicate more clearly?" /></label>
-        <fieldset><legend>Practice preference</legend>{(["TYPED", "VOICE", "BOTH"] as const).map((value) => <label className="radio" key={value}><input type="radio" name="practiceMode" checked={profile.preferredPracticeMode === value} onChange={() => update("preferredPracticeMode", value)} />{value === "TYPED" ? "Typing" : value === "VOICE" ? "Speaking" : "Both"}</label>)}</fieldset>
-        <p className="optional">Microphone setup is optional. You can skip it and continue with typed practice.</p>
-        {error && <div aria-live="assertive" className="error" role="alert">{error}</div>}
-        <button disabled={state === "saving"} type="submit">{state === "saving" ? "Saving…" : state === "saved" ? "Saved · Continue" : "Save and continue"}</button>
-      </form>
-      <TypedPracticeDraft onEvaluate={evaluateAnswer} />
-      <PracticeEntry />
-      <ProgressDashboard />
-      <PracticeHistory />
-      <VoiceConsent onTranscriptApproved={evaluateAnswer} />
+  return <>
+    <header className="top"><div className="wrap"><Brand /></div></header>
+    <main className="wrap">
+      {page === "loading" && <p className="loading" role="status">Opening your practice space…</p>}
+      {page === "unavailable" && <section className="panel narrow stack">
+        <h1>Couldn’t open practice</h1><p className="error" role="alert">{error}</p>
+        <button onClick={() => setReload(reload + 1)}>Try again</button>
+      </section>}
+      {page === "access" && <section className="welcome narrow">
+        <p className="eyebrow">English for interviews</p>
+        <h1>Practice your next interview answer.</h1>
+        <p className="lead">Choose a question for your role. Type or record your answer, get feedback, then try it again.</p>
+        {notice && <p className="success" role="status">{notice}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
+        {config?.pilotEnabled && <div className="panel stack">
+          <div><h2>Start your practice</h2>
+            <p>This browser will remember your profile and your answers. Use a separate browser profile for each participant.</p></div>
+          <button onClick={() => enter()} disabled={busy}>Start as a new participant <span aria-hidden="true">→</span></button>
+        </div>}
+        <details open={!config?.pilotEnabled} className="access">
+          <summary>I have an access token</summary>
+          <form className="stack" onSubmit={enter}>
+            <label>Access token<input name="token" type="password" required autoComplete="off" /></label>
+            <button className="outline" type="submit" disabled={busy}>Continue</button>
+          </form>
+        </details>
+        {busy && <p className="loading" role="status">Opening your profile…</p>}
+      </section>}
+      {page === "onboarding" && <ProfileForm profile={null} canRestore={canRestore} onSaved={saved => {
+        setProfile(saved);
+        setNotice("Profile saved. Choose a question to start practicing.");
+        setPage("workspace");
+        window.scrollTo(0, 0);
+      }} onSignOut={signOut} />}
     </main>
-  );
+  </>;
 }

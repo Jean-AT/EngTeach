@@ -1,186 +1,198 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import AudioValidation from "./AudioValidation";
 import TranscriptReview from "./TranscriptReview";
-import VoiceFeedback from "./VoiceFeedback";
+import { RecordingPreview } from "./VoiceFeedback";
 
-const MAX_SECONDS = 60;
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
+const MAX_MS = 60_000;
+const MAX_BYTES = 10 * 1024 * 1024;
 
-type SpeechResultEvent = Event & { resultIndex: number; results: { length: number; [index: number]: { [index: number]: { transcript: string }; isFinal: boolean } } };
-type SpeechRecognitionLike = {
+type Speech = {
   continuous: boolean;
-  interimResults: boolean;
   lang: string;
-  onresult: ((event: SpeechResultEvent) => void) | null;
-  onerror: (() => void) | null;
+  interimResults: boolean;
   start: () => void;
   stop: () => void;
+  abort: () => void;
+  onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+  onerror: () => void;
 };
-type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 
 declare global {
   interface Window {
-    SpeechRecognition?: SpeechRecognitionConstructor;
-    webkitSpeechRecognition?: SpeechRecognitionConstructor;
+    SpeechRecognition?: new () => Speech;
+    webkitSpeechRecognition?: new () => Speech;
   }
 }
 
-type Props = { onTranscriptApproved?: (transcript: string) => Promise<void> };
+type Capture = {
+  recorder?: MediaRecorder;
+  stream?: MediaStream;
+  speech?: Speech;
+  timer?: number;
+  timeout?: number;
+  started?: number;
+  duration?: number;
+};
 
-export default function VoiceRecorder({ onTranscriptApproved }: Props) {
-  const [recording, setRecording] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [progress, setProgress] = useState(0);
+export type RecordingProps = {
+  busy: boolean;
+  onSubmit: (text: string, audio: Blob, duration: number) => void;
+};
+
+function release(capture?: Capture) {
+  if (!capture) return;
+  clearTimeout(capture.timeout);
+  clearInterval(capture.timer);
+  if (capture.recorder?.state === "recording") capture.recorder.stop();
+  capture.stream?.getTracks().forEach(track => track.stop());
+  capture.speech?.abort();
+}
+
+export default function VoiceRecorder({ busy, onSubmit }: RecordingProps) {
+  const current = useRef<Capture | null>(null);
+  const [state, setState] = useState<"idle" | "asking" | "recording" | "stopping" | "review">("idle");
   const [message, setMessage] = useState("");
+  const [seconds, setSeconds] = useState(0);
   const [audio, setAudio] = useState<Blob | null>(null);
   const [transcript, setTranscript] = useState("");
-  const [approvedTranscript, setApprovedTranscript] = useState("");
-  const [transcriptionAvailable, setTranscriptionAvailable] = useState(true);
-  const recorder = useRef<MediaRecorder | null>(null);
-  const stream = useRef<MediaStream | null>(null);
-  const startedAt = useRef(0);
-  const duration = useRef(0);
-  const request = useRef<XMLHttpRequest | null>(null);
-  const speech = useRef<SpeechRecognitionLike | null>(null);
-  const finalTranscript = useRef("");
+  const [manual, setManual] = useState(false);
+
+  function discard() {
+    const previous = current.current;
+    current.current = null;
+    if (previous) release(previous);
+  }
+
+  useEffect(() => {
+    window.addEventListener("pagehide", discard);
+    return () => {
+      window.removeEventListener("pagehide", discard);
+      discard();
+    };
+  }, []);
+
+  function reset(reason: string) {
+    discard();
+    setState("idle");
+    setAudio(null);
+    setTranscript("");
+    setManual(false);
+    setSeconds(0);
+    setMessage(reason);
+  }
+
+  function recognize(capture: Capture) {
+    const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+    if (!Recognition) {
+      setManual(true);
+      return;
+    }
+    try {
+      const speech = new Recognition();
+      speech.lang = "en-US";
+      speech.continuous = true;
+      speech.interimResults = true;
+      speech.onresult = event => {
+        if (current.current !== capture) return;
+        setTranscript(Array.from(event.results, result => result[0].transcript.trim()).join(" ").trim());
+      };
+      speech.onerror = () => {
+        if (current.current === capture) setManual(true);
+      };
+      capture.speech = speech;
+      speech.start();
+    } catch {
+      setManual(true);
+    }
+  }
+
+  function stop(capture: Capture) {
+    if (capture !== current.current || capture.recorder?.state !== "recording") return;
+    capture.duration = Math.min(MAX_MS, Math.max(1, Date.now() - capture.started!));
+    clearTimeout(capture.timeout);
+    clearInterval(capture.timer);
+    setState("stopping");
+    capture.recorder.stop();
+    capture.stream?.getTracks().forEach(track => track.stop());
+    capture.speech?.stop();
+  }
 
   async function start() {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setMessage("This browser does not provide microphone recording.");
-      return;
-    }
-    let mediaStream: MediaStream;
+    reset("");
+    const capture: Capture = {};
+    current.current = capture;
+    setState("asking");
     try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (cause) {
-      setMessage(cause instanceof DOMException && cause.name === "NotAllowedError"
-        ? "Microphone permission was denied. Typed practice remains available."
-        : "Microphone is unavailable. Typed practice remains available.");
-      return;
-    }
-    const mimeType = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
-    const mediaRecorder = new MediaRecorder(mediaStream, mimeType ? { mimeType } : undefined);
-    const SpeechRecognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
-    finalTranscript.current = "";
-    setTranscript("");
-    setTranscriptionAvailable(Boolean(SpeechRecognition));
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = "en-US";
-      recognition.onresult = (event) => {
-        let interim = "";
-        for (let index = event.resultIndex; index < event.results.length; index += 1) {
-          const result = event.results[index];
-          if (result.isFinal) finalTranscript.current += result[0].transcript;
-          else interim += result[0].transcript;
-        }
-        setTranscript(`${finalTranscript.current} ${interim}`.trim());
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (current.current !== capture) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      capture.stream = stream;
+      const mimeType = ["audio/webm", "audio/wav"].find(type => MediaRecorder.isTypeSupported?.(type));
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      capture.recorder = recorder;
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      recorder.onerror = () => {
+        if (capture === current.current) reset("Recording failed. Check your microphone and try again, or switch to typing.");
       };
-      recognition.onerror = () => setTranscriptionAvailable(false);
-      speech.current = recognition;
-      recognition.start();
+      recorder.onstop = () => {
+        if (capture !== current.current) return;
+        clearInterval(capture.timer);
+        clearTimeout(capture.timeout);
+        stream.getTracks().forEach(track => track.stop());
+        if (!capture.duration) {
+          capture.duration = Math.min(MAX_MS, Math.max(1, Date.now() - capture.started!));
+          capture.speech?.stop();
+        }
+        const blob = new Blob(chunks, { type: recorder.mimeType || chunks[0]?.type });
+        if (!blob.size || blob.size > MAX_BYTES) {
+          reset("Recording was empty or larger than 10 MB. Try a shorter recording or switch to typing.");
+          return;
+        }
+        setAudio(blob);
+        setState("review");
+        setMessage("Recording ready. Listen back and check your words before submitting.");
+      };
+      recorder.start();
+      capture.started = Date.now();
+      setState("recording");
+      capture.timer = window.setInterval(() => setSeconds(Math.floor((Date.now() - capture.started!) / 1000)), 250);
+      capture.timeout = window.setTimeout(() => stop(capture), MAX_MS);
+      recognize(capture);
+    } catch (cause) {
+      if (current.current !== capture) return;
+      reset(cause instanceof DOMException && cause.name === "NotAllowedError"
+        ? "Microphone permission was denied. Allow access in browser settings or switch to typing."
+        : "The microphone couldn’t start. Check that it’s connected or switch to typing.");
     }
-    const chunks: BlobPart[] = [];
-    mediaRecorder.ondataavailable = (event) => chunks.push(event.data);
-    mediaRecorder.onstop = () => {
-      const blob = new Blob(chunks, { type: mediaRecorder.mimeType || "audio/webm" });
-      setAudio(blob);
-      setMessage("Recording ready. Review it before uploading.");
-      mediaStream.getTracks().forEach((track) => track.stop());
-      speech.current?.stop();
-      setTranscript(finalTranscript.current.trim() || transcript.trim());
-    };
-    mediaRecorder.start();
-    recorder.current = mediaRecorder;
-    stream.current = mediaStream;
-    startedAt.current = Date.now();
-    setRecording(true);
-    setMessage("Recording… it stops automatically after 60 seconds.");
-    window.setTimeout(() => {
-      if (recorder.current?.state === "recording") stop();
-    }, MAX_SECONDS * 1000);
   }
 
-  function stop() {
-    duration.current = Math.min(MAX_SECONDS * 1000, Date.now() - startedAt.current);
-    recorder.current?.stop();
-    stream.current?.getTracks().forEach((track) => track.stop());
-    setRecording(false);
-  }
-
-  function upload() {
-    if (!audio) return;
-    const xhr = new XMLHttpRequest();
-    request.current = xhr;
-    xhr.open("POST", `${apiBaseUrl}/api/v1/audio/validate?durationMillis=${Math.max(1, duration.current)}`);
-    const token = window.localStorage.getItem("engteach.identityToken");
-    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable) setProgress(Math.round((event.loaded / event.total) * 100));
-    };
-    xhr.onload = () => {
-      setUploading(false);
-      setMessage(xhr.status >= 200 && xhr.status < 300 ? "Audio accepted for processing; no recording was retained." : "Audio upload failed. You can retry.");
-    };
-    xhr.onerror = () => { setUploading(false); setMessage("Audio upload failed. You can retry."); };
-    const form = new FormData();
-    form.append("audio", audio, "voice.webm");
-    setUploading(true);
-    setProgress(0);
-    xhr.send(form);
-  }
-
-  function cancel() {
-    if (recording) stop();
-    request.current?.abort();
-    speech.current?.stop();
-    speech.current = null;
-    setTranscript("");
-    setApprovedTranscript("");
-    setUploading(false);
-    setMessage("Audio action cancelled.");
-  }
-
-  async function approveTranscript(value: string) {
-    if (onTranscriptApproved) await onTranscriptApproved(value);
-    setApprovedTranscript(value);
-  }
-
-  function retry() {
-    setAudio(null);
-    setTranscript("");
-    setApprovedTranscript("");
-    setMessage("Ready to record another answer.");
-  }
-
-  function deleteRecording() {
-    setAudio(null);
-    setTranscript("");
-    setApprovedTranscript("");
-    setMessage("Recording deleted. Your score history was not changed.");
-  }
-
-  return (
-    <div className="voice-recorder">
-      {!recording && <button type="button" disabled={uploading} onClick={start}>Record audio</button>}
-      {recording && <button type="button" onClick={stop}>Stop recording</button>}
-      {audio && !recording && <button type="button" disabled={uploading} onClick={upload}>{uploading ? `Uploading ${progress}%…` : "Upload recording"}</button>}
-      {(recording || uploading) && <button className="secondary-button" type="button" onClick={cancel}>Cancel</button>}
-      <p aria-live="polite" className="status-message">{message}</p>
-      {audio && !recording && !transcriptionAvailable && <p role="status">Live transcription is unavailable in this browser. Typed practice remains available.</p>}
-      {audio && !recording && transcriptionAvailable && transcript && onTranscriptApproved && (
-        <TranscriptReview originalTranscript={transcript} onApprove={approveTranscript} />
-      )}
-      {audio && !recording && approvedTranscript && (
-        <VoiceFeedback
-          audio={audio}
-          transcript={approvedTranscript}
-          durationMillis={duration.current}
-          onRetry={retry}
-          onDelete={deleteRecording}
-        />
-      )}
+  const duration = current.current?.duration;
+  return <div className="stack recorder">
+    <div className="actions">
+      {state === "idle" && <button onClick={start} disabled={busy}>Start recording</button>}
+      {state === "asking" && <span role="status">Waiting for microphone permission…</span>}
+      {state === "recording" && <>
+        <span className="recording" role="timer">Recording · {seconds} / 60s</span>
+        <button onClick={() => stop(current.current!)}>Stop recording</button>
+      </>}
+      {state === "stopping" && <span role="status">Preparing your recording…</span>}
+      {["asking", "recording"].includes(state) && <button className="outline"
+        onClick={() => reset("Recording cancelled.")}>Cancel recording</button>}
     </div>
-  );
+    {message && <p role="status">{message}</p>}
+    {state === "recording" && transcript && <blockquote>{transcript}</blockquote>}
+    {manual && <small>Live transcription is unavailable. You can enter your own transcript after recording.</small>}
+    {state === "review" && audio && duration && <>
+      <RecordingPreview audio={audio} />
+      <div className="actions">
+        <button className="outline" onClick={start} disabled={busy}>Record again</button>
+        <button className="link" onClick={() => reset("Recording deleted.")} disabled={busy}>Delete recording</button>
+      </div>
+      <TranscriptReview transcript={transcript} busy={busy} onApprove={text => onSubmit(text, audio, duration)} />
+      {/^audio\/(webm|wav)/.test(audio.type) && <AudioValidation audio={audio} duration={duration} disabled={busy} />}
+    </>}
+  </div>;
 }

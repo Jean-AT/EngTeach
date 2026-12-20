@@ -1,9 +1,9 @@
-# AI privacy, retention, and usage guardrails
+# Feedback, privacy and retention
 
-EngTeach sends only the current interview question, its expected competencies, the learner context needed to tailor feedback, and the submitted answer when feedback is requested. Credentials and unrelated learner data are never included in the provider prompt.
+EngTeach uses the interview question, expected competencies, role, seniority, English level and submitted text to request feedback. The client discloses this before submission. Credentials, other attempts, learner IDs, raw audio and profile goals are excluded from the prompt.
 
-The client tells learners before submission that an answer may be processed by an AI provider. Provider logs and application telemetry contain request outcome and aggregate counters only; they do not contain answer text, prompt content, API keys, or authorization headers.
+The server saves each submitted answer or approved transcript in PostgreSQL with its feedback, rubric version, prompt version and available model identifier. A retry creates a separate session. Removing a local recording leaves this history intact. Provider-side retention depends on the configured provider.
 
-Submitted answers are retained as practice attempts for the learner's practice history. A future deletion operation must delete the attempt and its answer from the application database; derived AI feedback and provider-side processing are not retained by the MVP beyond the provider request lifecycle. Usage counters are in-memory operational metrics and reset when the service restarts.
+Without a configured provider, practice notes use observable text signals and question-specific guidance. The client labels the prepared example separately. When a provider returns valid structured feedback, its scores and explanations supply the language evaluation. Local text signals remain available for comparisons. Invalid or missing model results do not produce scores. The learner can retry a failed AI evaluation without resubmitting an answer.
 
-The `/api/v1/system/ai-usage` endpoint exposes only aggregate request and failure counts for operational monitoring. It does not expose learner identifiers, answer content, or credentials.
+Within a one-minute request window, the server deduplicates successful model responses by attempt ID and prompt version. The next window replaces the cache. Logs and telemetry must exclude submitted text, prompt contents, API keys, authorization headers and audio payloads. The aggregate counters at `/api/v1/system/ai-usage` reset on restart.

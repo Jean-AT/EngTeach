@@ -36,9 +36,12 @@ SESSION_ID=$(printf '%s' "$SESSION" | jq -r .sessionId)
 curl --fail --silent "$BASE_URL/api/v1/sessions/$SESSION_ID/answers" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"text":"Dependency inversion keeps policy independent from implementation details."}' \
-  | jq -e '.status == "SUBMITTED" and .evaluationStatus == "PENDING"'
+  | jq -e '.evaluationStatus == "PENDING"'
+curl --fail --silent -X POST "$BASE_URL/api/v1/sessions/$SESSION_ID/feedback" \
+  -H "Authorization: Bearer $TOKEN" \
+  | jq -e '.evaluationStatus == "COMPLETED" and (.evaluationResultJson | fromjson | .notes.wordCount > 0)'
 curl --fail --silent "$BASE_URL/api/v1/sessions/$SESSION_ID/history" \
   -H "Authorization: Bearer $TOKEN" | jq -e 'length == 1'
 ```
 
-The smoke test verifies session creation, typed submission, and history without printing the answer or credentials.
+The smoke test writes one answer. Use an isolated test database outside participant sessions. It checks session creation, typed submission, stored feedback and history without printing the answer or credentials.
