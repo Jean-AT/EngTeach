@@ -37,13 +37,10 @@ public final class SpeechMetricsCalculator {
     }
 
     private static int countOccurrences(String text, String phrase) {
-        int count = 0;
-        int start = 0;
-        while ((start = text.indexOf(phrase, start)) >= 0) {
-            count++;
-            start += phrase.length();
-        }
-        return count;
+        return (int) Pattern.compile("\\b" + Pattern.quote(phrase) + "\\b")
+                .matcher(text)
+                .results()
+                .count();
     }
 
     public record SpeechMetrics(

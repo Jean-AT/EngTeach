@@ -19,7 +19,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 @Tag("integration")
 @ActiveProfiles("dev")
-@SpringBootTest(properties = "ENGTEACH_IDENTITY_SECRET=test-identity-secret")
+@SpringBootTest(properties = {"ENGTEACH_IDENTITY_SECRET=test-identity-secret", "engteach.nvidia.api-key="})
 @AutoConfigureMockMvc
 class CriticalLearnerJourneyIntegrationTests {
 
@@ -56,6 +56,38 @@ class CriticalLearnerJourneyIntegrationTests {
                         .content("{\"text\":\"" + answer + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.evaluationStatus").value("PENDING"));
+        String feedbackPath = "/api/v1/sessions/" + sessionId + "/feedback";
+        mockMvc.perform(withBearer(get(feedbackPath), learnerToken))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.evaluationStatus").value("PENDING"));
+        mockMvc.perform(withBearer(get(feedbackPath), otherToken)).andExpect(status().isNotFound());
+        mockMvc.perform(withBearer(post(feedbackPath), otherToken)).andExpect(status().isNotFound());
+        var evaluated = mockMvc.perform(withBearer(post(feedbackPath), learnerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.evaluationStatus").value("COMPLETED"))
+                .andExpect(jsonPath("$.questionPrompt").value("Explain dependency inversion and give a Java example."))
+                .andExpect(
+                        jsonPath("$.evaluationResultJson", org.hamcrest.Matchers.containsString("AI_NOT_CONFIGURED")))
+                .andExpect(
+                        jsonPath("$.evaluationResultJson", org.hamcrest.Matchers.containsString("Mention testability")))
+                .andReturn();
+        mockMvc.perform(withBearer(get(feedbackPath), learnerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.evaluationResultJson").isNotEmpty());
+        mockMvc.perform(withBearer(post(feedbackPath), learnerToken))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .json(evaluated.getResponse().getContentAsString()));
+        mockMvc.perform(withBearer(get("/api/v1/sessions/" + sessionId), learnerToken))
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.completedAt").isNotEmpty());
+        mockMvc.perform(withBearer(get("/api/v1/sessions/history"), otherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+        mockMvc.perform(withBearer(get("/api/v1/sessions/history"), learnerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].answerText").value(answer))
+                .andExpect(jsonPath("$[0].evaluationResultJson").isNotEmpty());
         MvcResult retry = mockMvc.perform(withBearer(post("/api/v1/sessions/" + sessionId + "/retries"), learnerToken))
                 .andExpect(status().isCreated())
                 .andReturn();

@@ -1,73 +1,81 @@
 package com.engteach.ai;
 
 import com.engteach.system.ObservabilityMetrics;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.EnumSet;
 import java.util.Set;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
 public final class EvaluationService {
-
     private final AiProvider provider;
     private final EvaluationPromptTemplate promptTemplate;
     private final AiUsageMetrics usageMetrics;
     private final ObservabilityMetrics observabilityMetrics;
-    private final AiProviderResilience resilience =
-            new AiProviderResilience(3, 30, Duration.ofMinutes(1), Clock.systemUTC());
+    private final AiEvaluationResponseParser parser;
+    private final AiProviderResilience<ModelFeedback> resilience =
+            new AiProviderResilience<>(2, 30, Duration.ofMinutes(1), Clock.systemUTC());
 
-    public EvaluationService(AiProvider provider, EvaluationPromptTemplate promptTemplate) {
-        this(provider, promptTemplate, new AiUsageMetrics());
-    }
+    private record ModelFeedback(EvaluationResult result, String model) {}
 
-    public EvaluationService(
-            AiProvider provider, EvaluationPromptTemplate promptTemplate, AiUsageMetrics usageMetrics) {
-        this(provider, promptTemplate, usageMetrics, new ObservabilityMetrics());
-    }
-
-    @Autowired
     public EvaluationService(
             AiProvider provider,
             EvaluationPromptTemplate promptTemplate,
             AiUsageMetrics usageMetrics,
-            ObservabilityMetrics observabilityMetrics) {
+            ObservabilityMetrics observabilityMetrics,
+            ObjectMapper mapper) {
         this.provider = provider;
         this.promptTemplate = promptTemplate;
         this.usageMetrics = usageMetrics;
         this.observabilityMetrics = observabilityMetrics;
+        this.parser = new AiEvaluationResponseParser(mapper);
     }
 
     public EvaluationOutcome evaluate(EvaluationRequest request) {
         long started = System.nanoTime();
-        EvaluationPrompt prompt = promptTemplate.build(request.promptInput());
-        EvaluationResult deterministic = DeterministicEvaluator.evaluate(request.answer());
-        AiProviderResult providerResult;
-        EvaluationStatus status = EvaluationStatus.COMPLETE;
         try {
-            providerResult = resilience.execute(
-                    request.idempotencyKey(),
-                    () -> provider.complete(new AiProviderRequest(
-                            prompt.version(), prompt.systemInstructions(), prompt.userContent(), request.maxTokens())));
-        } catch (RetryableAiProviderException | AiRateLimitException exception) {
-            providerResult = new AiProviderResult("", "unavailable");
-            status = EvaluationStatus.RETRYABLE_AI_UNAVAILABLE;
+            PracticeNotes notes = PracticeNotes.analyze(request.promptInput(), request.answerGuidance());
+            if (!provider.isConfigured()) {
+                return local(notes, EvaluationStatus.AI_NOT_CONFIGURED);
+            }
+            EvaluationPrompt prompt = promptTemplate.build(request.promptInput());
+            try {
+                ModelFeedback completion = resilience.execute(request.attemptId() + "/" + prompt.version(), () -> {
+                    AiProviderResult response = provider.complete(new AiProviderRequest(
+                            prompt.version(), prompt.systemInstructions(), prompt.userContent(), request.maxTokens()));
+                    return new ModelFeedback(parser.parse(response.content()), response.provider());
+                });
+                usageMetrics.record(true);
+                return new EvaluationOutcome(
+                        notes,
+                        completion.result(),
+                        EnumSet.complementOf(EnumSet.of(EvaluationDimension.PRONUNCIATION)),
+                        EnumSet.of(EvaluationDimension.PRONUNCIATION),
+                        EvaluationStatus.COMPLETE,
+                        new EvaluationTrace(EvaluationRubric.SCHEMA_VERSION, prompt.version(), completion.model()));
+            } catch (RetryableAiProviderException | AiRateLimitException failure) {
+                usageMetrics.record(false);
+                return local(notes, EvaluationStatus.RETRYABLE_AI_UNAVAILABLE);
+            }
+        } finally {
+            observabilityMetrics.recordEvaluation(System.nanoTime() - started);
         }
-        usageMetrics.record(status == EvaluationStatus.COMPLETE);
-        observabilityMetrics.recordEvaluation(System.nanoTime() - started);
-        Set<EvaluationDimension> unavailable = providerResult.content().isBlank()
-                ? EnumSet.of(EvaluationDimension.AI_FEEDBACK)
-                : EnumSet.noneOf(EvaluationDimension.class);
+    }
+
+    private static EvaluationOutcome local(PracticeNotes notes, EvaluationStatus status) {
         return new EvaluationOutcome(
-                deterministic,
-                EnumSet.complementOf(EnumSet.of(EvaluationDimension.PRONUNCIATION)),
-                unavailable,
+                notes,
+                null,
+                EnumSet.of(EvaluationDimension.TEXT_SIGNALS),
+                EnumSet.complementOf(EnumSet.of(EvaluationDimension.TEXT_SIGNALS)),
                 status,
-                new EvaluationTrace(EvaluationRubric.SCHEMA_VERSION, prompt.version(), providerResult.provider()));
+                new EvaluationTrace(EvaluationRubric.SCHEMA_VERSION, EvaluationPromptTemplate.VERSION, null));
     }
 
     public enum EvaluationDimension {
+        TEXT_SIGNALS,
         GRAMMAR,
         CLARITY,
         RELEVANCE,
@@ -77,19 +85,19 @@ public final class EvaluationService {
     }
 
     public record EvaluationRequest(
-            EvaluationPromptTemplate.EvaluationInput promptInput, String answer, int maxTokens) {
-
-        public String idempotencyKey() {
-            return promptInput.questionPrompt() + "\u0000" + answer;
-        }
-    }
+            String attemptId,
+            EvaluationPromptTemplate.EvaluationInput promptInput,
+            String answerGuidance,
+            int maxTokens) {}
 
     public enum EvaluationStatus {
         COMPLETE,
+        AI_NOT_CONFIGURED,
         RETRYABLE_AI_UNAVAILABLE
     }
 
     public record EvaluationOutcome(
+            PracticeNotes notes,
             EvaluationResult result,
             Set<EvaluationDimension> evaluatedDimensions,
             Set<EvaluationDimension> unavailableDimensions,
@@ -97,28 +105,4 @@ public final class EvaluationService {
             EvaluationTrace trace) {}
 
     public record EvaluationTrace(String rubricVersion, String promptVersion, String modelVersion) {}
-
-    private static final class DeterministicEvaluator {
-
-        private DeterministicEvaluator() {}
-
-        static EvaluationResult evaluate(String answer) {
-            int score = answer == null || answer.isBlank()
-                    ? 0
-                    : Math.min(5, Math.max(1, answer.trim().length() / 40));
-            String rationale =
-                    score == 0 ? "No answer was provided" : "Deterministic baseline based on answer completeness";
-            return new EvaluationResult(
-                    EvaluationRubric.SCHEMA_VERSION,
-                    new EvaluationResult.Score(score, rationale),
-                    new EvaluationResult.Score(score, rationale),
-                    new EvaluationResult.Score(score, rationale),
-                    new EvaluationResult.Score(score, rationale),
-                    score == 0 ? java.util.List.of("No answer to assess") : java.util.List.of("Answer was submitted"),
-                    java.util.List.of("Review the answer with the available AI feedback"),
-                    answer == null || answer.isBlank() ? "Provide a complete answer." : answer,
-                    new EvaluationResult.Pronunciation(
-                            false, null, "Pronunciation is not evaluated for typed answers"));
-        }
-    }
 }

@@ -7,13 +7,27 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
 class AiProviderResilienceTests {
 
     @Test
+    void invalidCredentialsAreNotRetried() {
+        var resilience = new AiProviderResilience<AiProviderResult>(3, 3, Duration.ofMinutes(1), Clock.systemUTC());
+        AtomicInteger calls = new AtomicInteger();
+        assertThatThrownBy(() -> resilience.execute("test", () -> {
+                    calls.incrementAndGet();
+                    throw new HttpClientErrorException(HttpStatus.UNAUTHORIZED);
+                }))
+                .isInstanceOf(RetryableAiProviderException.class);
+        assertThat(calls).hasValue(1);
+    }
+
+    @Test
     void retriesTransientFailuresAndCachesDuplicateRequests() {
-        AiProviderResilience resilience = new AiProviderResilience(3, 3, Duration.ofMinutes(1), Clock.systemUTC());
+        var resilience = new AiProviderResilience<AiProviderResult>(3, 3, Duration.ofMinutes(1), Clock.systemUTC());
         AtomicInteger calls = new AtomicInteger();
 
         AiProviderResult first = resilience.execute("same-request", () -> {
@@ -31,7 +45,7 @@ class AiProviderResilienceTests {
 
     @Test
     void rateLimitRejectsNewRequestsButAllowsCachedDuplicates() {
-        AiProviderResilience resilience = new AiProviderResilience(1, 1, Duration.ofMinutes(1), Clock.systemUTC());
+        var resilience = new AiProviderResilience<AiProviderResult>(1, 1, Duration.ofMinutes(1), Clock.systemUTC());
         resilience.execute("first", () -> new AiProviderResult("one", "fake"));
 
         assertThatThrownBy(() -> resilience.execute("second", () -> new AiProviderResult("two", "fake")))

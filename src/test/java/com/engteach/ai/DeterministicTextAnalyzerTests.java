@@ -8,6 +8,15 @@ import org.junit.jupiter.api.Test;
 class DeterministicTextAnalyzerTests {
 
     @Test
+    void wholeWordsDoNotFlagUnrelatedWordsOrHyphens() {
+        var analyzer = new DeterministicTextAnalyzer(new DeterministicTextAnalyzer.Thresholds(2));
+        var signals = analyzer.analyze("Summary and unlike are well-known words.", List.of("sum"));
+        assertThat(signals.fillerPhrases()).isEmpty();
+        assertThat(signals.expectedTermsFound()).isEmpty();
+        assertThat(signals.hasObviousStructure()).isFalse();
+    }
+
+    @Test
     void extractsStableTextSignalsWithoutClaimingPronunciation() {
         DeterministicTextAnalyzer analyzer = new DeterministicTextAnalyzer(new DeterministicTextAnalyzer.Thresholds(2));
 

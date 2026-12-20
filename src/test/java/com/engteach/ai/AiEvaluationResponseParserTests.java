@@ -36,6 +36,15 @@ class AiEvaluationResponseParserTests {
                 """;
 
         assertThat(parser.parse(valid).schemaVersion()).isEqualTo(EvaluationRubric.SCHEMA_VERSION);
+        assertThat(parser.parse(valid.replace("\"score\":null,", ""))
+                        .pronunciation()
+                        .evaluated())
+                .isFalse();
+        assertThatThrownBy(() -> parser.parse(valid.replace("\"value\":3,", "")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> parser.parse(
+                        valid.replace("\"evaluated\":false,\"score\":null", "\"evaluated\":true,\"score\":4")))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> parser.parse("{\"schemaVersion\":\"evaluation-result-v1\"}"))
                 .isInstanceOf(IllegalArgumentException.class);
     }

@@ -93,6 +93,17 @@ class PracticeSessionIntegrationTests {
                 .evaluateJsonPath(created.getResponse().getContentAsString(), String.class);
         String answer = "Dependency inversion puts policy behind abstractions so it can be tested independently.";
 
+        for (String invalid : java.util.List.of(
+                "{\"text\":\"       short                 \"}",
+                "{\"text\":\"" + answer + "\",\"practiceMode\":\"BOTH\"}",
+                "{\"text\":\"" + answer + "\",\"practiceMode\":\"TYPED\",\"durationMillis\":3000}",
+                "{\"text\":\"" + answer + "\",\"practiceMode\":\"VOICE\",\"durationMillis\":60001}")) {
+            mockMvc.perform(withBearer(post("/api/v1/sessions/" + sessionId + "/answers"), token)
+                            .content(invalid))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+
         mockMvc.perform(withBearer(post("/api/v1/sessions/" + sessionId + "/answers"), token)
                         .content("{\"text\":\"too short\"}"))
                 .andExpect(status().isBadRequest())
@@ -129,8 +140,12 @@ class PracticeSessionIntegrationTests {
         String retryId = new JsonPathExpectationsHelper("$.sessionId")
                 .evaluateJsonPath(retry.getResponse().getContentAsString(), String.class);
         mockMvc.perform(withBearer(post("/api/v1/sessions/" + retryId + "/answers"), ownerToken)
-                        .content("{\"text\":\"" + answer + " with a measured result.\"}"))
-                .andExpect(status().isOk());
+                        .content("{\"text\":\"" + answer
+                                + " with a measured result.\",\"practiceMode\":\"VOICE\",\"durationMillis\":13000}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.practiceMode").value("VOICE"))
+                .andExpect(jsonPath("$.durationMillis").value(13000))
+                .andExpect(jsonPath("$.parentSessionId").value(sessionId));
 
         mockMvc.perform(withBearer(get("/api/v1/sessions/" + retryId + "/history"), ownerToken))
                 .andExpect(status().isOk())

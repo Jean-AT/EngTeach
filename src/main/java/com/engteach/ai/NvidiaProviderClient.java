@@ -22,6 +22,11 @@ public final class NvidiaProviderClient implements AiProvider {
     }
 
     @Override
+    public boolean isConfigured() {
+        return properties.isConfigured();
+    }
+
+    @Override
     public AiProviderHealth checkHealth() {
         if (!properties.isConfigured()) {
             return new AiProviderHealth("NOT_CONFIGURED", "NVIDIA_API_KEY is not configured");
@@ -58,7 +63,7 @@ public final class NvidiaProviderClient implements AiProvider {
         if (response == null || response.choices() == null || response.choices().isEmpty()) {
             throw new IllegalStateException("NVIDIA provider returned no completion");
         }
-        return new AiProviderResult(response.choices().getFirst().message().content(), "nvidia");
+        return new AiProviderResult(response.choices().getFirst().message().content(), properties.model());
     }
 
     private record ChatCompletionRequest(String model, List<ChatMessage> messages, int max_tokens) {}

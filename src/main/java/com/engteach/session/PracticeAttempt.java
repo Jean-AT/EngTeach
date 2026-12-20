@@ -13,4 +13,8 @@ public record PracticeAttempt(
         String evaluationResultJson,
         String questionPrompt,
         String questionCategory,
-        String practiceMode) {}
+        String practiceMode,
+        String questionId,
+        int attemptNumber,
+        String parentSessionId,
+        Integer durationMillis) {}

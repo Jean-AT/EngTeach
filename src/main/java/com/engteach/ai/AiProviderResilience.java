@@ -2,19 +2,18 @@ package com.engteach.ai;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestClientException;
 
-final class AiProviderResilience {
-
+final class AiProviderResilience<T> {
     private final int maxAttempts;
     private final int maxRequestsPerWindow;
     private final Duration window;
     private final Clock clock;
-    private final Map<String, AiProviderResult> cache = new HashMap<>();
+    private Map<String, T> cache = new ConcurrentHashMap<>();
     private long windowStartedAt;
     private int requestsInWindow;
 
@@ -29,33 +28,40 @@ final class AiProviderResilience {
         this.windowStartedAt = clock.millis();
     }
 
-    synchronized AiProviderResult execute(String idempotencyKey, Supplier<AiProviderResult> operation) {
-        if (cache.containsKey(idempotencyKey)) {
-            return cache.get(idempotencyKey);
-        }
-        allowRequest();
-        RuntimeException failure = null;
-        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+    T execute(String idempotencyKey, Supplier<T> operation) {
+        return currentWindow().computeIfAbsent(idempotencyKey, key -> call(operation));
+    }
+
+    private T call(Supplier<T> operation) {
+        for (int attempt = 1; ; attempt++) {
+            allowRequest();
             try {
-                AiProviderResult result = operation.get();
-                cache.put(idempotencyKey, result);
-                return result;
-            } catch (RuntimeException exception) {
-                failure = exception;
-                if (!isTransient(exception) || attempt == maxAttempts) {
-                    break;
+                return operation.get();
+            } catch (RuntimeException failure) {
+                if (attempt == maxAttempts || !isTransient(failure)) {
+                    throw new RetryableAiProviderException("AI provider request failed", failure);
+                }
+                try {
+                    Thread.sleep(150L * attempt);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new RetryableAiProviderException("AI provider request interrupted", interrupted);
                 }
             }
         }
-        throw new RetryableAiProviderException("AI provider request failed after retry policy", failure);
     }
 
-    private void allowRequest() {
+    private synchronized Map<String, T> currentWindow() {
         long now = clock.millis();
         if (now - windowStartedAt >= window.toMillis()) {
             windowStartedAt = now;
             requestsInWindow = 0;
+            cache = new ConcurrentHashMap<>();
         }
+        return cache;
+    }
+
+    private synchronized void allowRequest() {
         if (requestsInWindow >= maxRequestsPerWindow) {
             throw new AiRateLimitException("AI provider request rate limit exceeded");
         }
@@ -64,7 +70,7 @@ final class AiProviderResilience {
 
     private static boolean isTransient(RuntimeException exception) {
         return exception instanceof ResourceAccessException
-                || exception instanceof RestClientException
+                || exception instanceof HttpServerErrorException
                 || exception instanceof RetryableAiProviderException;
     }
 }
