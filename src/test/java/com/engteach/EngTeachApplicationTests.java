@@ -38,6 +38,7 @@ class EngTeachApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.application").value("engteach"))
                 .andExpect(jsonPath("$.nvidiaConfigured").value(true))
+                .andExpect(jsonPath("$.pilotEnabled").value(false))
                 .andExpect(jsonPath("$.databaseConfigured").value(true))
                 .andExpect(jsonPath("$.nvidiaModel").value("test-nvidia-model"))
                 .andExpect(content().string(not(containsString("test-nvidia-api-key"))))

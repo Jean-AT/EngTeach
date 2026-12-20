@@ -38,7 +38,7 @@ public final class ProductionConfigurationValidator implements InitializingBean 
         if (isBlank(databaseProperties.password())) {
             missingVariables.add("DATABASE_PASSWORD");
         }
-        if (isBlank(identityProperties.secret())) {
+        if (isBlank(identityProperties.secret()) || identityProperties.secret().startsWith("replace-with-")) {
             missingVariables.add("ENGTEACH_IDENTITY_SECRET");
         }
 

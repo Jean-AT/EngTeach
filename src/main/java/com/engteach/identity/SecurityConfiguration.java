@@ -32,7 +32,7 @@ public class SecurityConfiguration {
                         .permitAll()
                         .requestMatchers("/api/v1/learner/**")
                         .authenticated()
-                        .requestMatchers("/api/v1/sessions/**")
+                        .requestMatchers("/api/v1/sessions/**", "/api/v1/audio/**")
                         .authenticated()
                         .anyRequest()
                         .permitAll())
