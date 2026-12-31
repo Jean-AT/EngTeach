@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: engteach
+  profiles:
+    default: dev
+
+engteach:
+  nvidia:
+    api-key: ${NVIDIA_API_KEY:}
+    base-url: ${NVIDIA_BASE_URL:https://integrate.api.nvidia.com/v1}
+    model: ${NVIDIA_MODEL:meta/llama-3.1-8b-instruct}
+  database:
+    url: ${DATABASE_URL:}
+    username: ${DATABASE_USERNAME:}
+    password: ${DATABASE_PASSWORD:}
