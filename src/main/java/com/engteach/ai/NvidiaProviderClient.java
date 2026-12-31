@@ -8,7 +8,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 @Component
-public final class NvidiaProviderClient {
+public final class NvidiaProviderClient implements AiProvider {
 
     private final RestClient restClient;
     private final NvidiaProperties properties;
@@ -21,9 +21,10 @@ public final class NvidiaProviderClient {
         this.properties = properties;
     }
 
-    public NvidiaHealth checkHealth() {
+    @Override
+    public AiProviderHealth checkHealth() {
         if (!properties.isConfigured()) {
-            return new NvidiaHealth("NOT_CONFIGURED", "NVIDIA_API_KEY is not configured");
+            return new AiProviderHealth("NOT_CONFIGURED", "NVIDIA_API_KEY is not configured");
         }
         try {
             restClient
@@ -31,13 +32,14 @@ public final class NvidiaProviderClient {
                     .uri("/models/{model}", properties.model())
                     .retrieve()
                     .toBodilessEntity();
-            return new NvidiaHealth("AVAILABLE", "NVIDIA provider is reachable");
+            return new AiProviderHealth("AVAILABLE", "NVIDIA provider is reachable");
         } catch (RestClientException exception) {
-            return new NvidiaHealth("UNAVAILABLE", "NVIDIA provider is unavailable");
+            return new AiProviderHealth("UNAVAILABLE", "NVIDIA provider is unavailable");
         }
     }
 
-    public String complete(String prompt) {
+    @Override
+    public AiProviderResult complete(AiProviderRequest request) {
         if (!properties.isConfigured()) {
             throw new IllegalStateException("NVIDIA provider is not configured");
         }
@@ -46,16 +48,18 @@ public final class NvidiaProviderClient {
                 .uri("/chat/completions")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(new ChatCompletionRequest(
-                        properties.model(), List.of(new ChatMessage("user", prompt)), properties.maxTokens()))
+                        properties.model(),
+                        List.of(
+                                new ChatMessage("system", request.systemInstructions()),
+                                new ChatMessage("user", request.userContent())),
+                        request.maxTokens()))
                 .retrieve()
                 .body(ChatCompletionResponse.class);
         if (response == null || response.choices() == null || response.choices().isEmpty()) {
             throw new IllegalStateException("NVIDIA provider returned no completion");
         }
-        return response.choices().getFirst().message().content();
+        return new AiProviderResult(response.choices().getFirst().message().content(), "nvidia");
     }
-
-    public record NvidiaHealth(String status, String message) {}
 
     private record ChatCompletionRequest(String model, List<ChatMessage> messages, int max_tokens) {}
 

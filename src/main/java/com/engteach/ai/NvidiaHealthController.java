@@ -8,14 +8,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/system")
 public final class NvidiaHealthController {
 
-    private final NvidiaProviderClient providerClient;
+    private final AiProvider provider;
 
-    public NvidiaHealthController(NvidiaProviderClient providerClient) {
-        this.providerClient = providerClient;
+    public NvidiaHealthController(NvidiaProviderClient provider) {
+        this.provider = provider;
     }
 
     @GetMapping("/ai-health")
-    public NvidiaProviderClient.NvidiaHealth health() {
-        return providerClient.checkHealth();
+    public AiProviderHealth health() {
+        return provider.checkHealth();
     }
 }
