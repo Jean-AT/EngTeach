@@ -26,6 +26,15 @@ form { background: white; border: 1px solid #e2e8f0; border-radius: 18px; box-sh
 .comparison-panel h2 { margin-top: 0; }
 .comparison-panel h3 { margin-bottom: 8px; }
 .score-change { color: #334155; font-weight: 700; }
+.entry-panel { background: white; border: 1px solid #e2e8f0; border-radius: 18px; margin-top: 24px; padding: 24px; }
+.entry-panel h2 { margin-top: 0; }
+.filter-label { display: block; margin-bottom: 16px; }
+.recommendation { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 12px; padding: 18px; }
+.recommendation h3 { font-size: 1.2rem; line-height: 1.4; }
+.question-list { display: grid; gap: 10px; margin-top: 16px; }
+.question-item { align-items: center; border-bottom: 1px solid #e2e8f0; display: flex; gap: 16px; justify-content: space-between; padding: 12px 0; }
+.question-item div { display: grid; gap: 4px; }
+.question-item span { color: #52606d; font-size: .85rem; }
 label, legend { font-weight: 650; }
 select, input:not([type="radio"]), textarea { border: 1px solid #cbd5e1; border-radius: 10px; display: block; font: inherit; margin-top: 8px; padding: 12px; width: 100%; }
 textarea { min-height: 120px; resize: vertical; }

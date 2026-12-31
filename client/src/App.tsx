@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { loadProfile, Profile, saveProfile } from "./api";
 import TypedPracticeDraft from "./components/TypedPracticeDraft";
+import PracticeEntry from "./components/PracticeEntry";
 
 const initialProfile: Profile = {
   careerRole: "BACKEND_ENGINEER",
@@ -79,6 +80,7 @@ export default function App() {
         <button disabled={state === "saving"} type="submit">{state === "saving" ? "Saving…" : state === "saved" ? "Saved · Continue" : "Save and continue"}</button>
       </form>
       <TypedPracticeDraft />
+      <PracticeEntry />
     </main>
   );
 }
