@@ -15,6 +15,9 @@ engteach:
     api-key: ${NVIDIA_API_KEY:}
     base-url: https://integrate.api.nvidia.com/v1
     model: ${NVIDIA_MODEL:meta/llama-3.1-8b-instruct}
+    connect-timeout-millis: 3000
+    read-timeout-millis: 30000
+    max-tokens: 512
   database:
     url: ${DATABASE_URL:}
     username: ${DATABASE_USERNAME:}
