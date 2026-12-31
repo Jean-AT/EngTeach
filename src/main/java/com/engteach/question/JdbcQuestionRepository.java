@@ -4,6 +4,7 @@ import com.engteach.profile.CareerRole;
 import com.engteach.profile.PracticeMode;
 import com.engteach.profile.Seniority;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -54,6 +55,13 @@ public final class JdbcQuestionRepository implements QuestionRepository {
                         QuestionDifficulty.valueOf(resultSet.getString("difficulty")),
                         List.of(resultSet.getString("expected_competencies").split(";")),
                         PracticeMode.valueOf(resultSet.getString("practice_mode"))));
+    }
+
+    @Override
+    public Optional<InterviewQuestion> findActiveById(String questionId) {
+        return findActive(new QuestionFilter(null, null, null, null, null, null)).stream()
+                .filter(question -> question.id().equals(questionId))
+                .findFirst();
     }
 
     private static String value(Enum<?> value) {

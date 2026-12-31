@@ -1,0 +1,44 @@
+package com.engteach.session;
+
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/sessions")
+public final class PracticeSessionController {
+
+    private final PracticeSessionService service;
+
+    public PracticeSessionController(PracticeSessionService service) {
+        this.service = service;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public PracticeSession create(Authentication authentication, @Valid @RequestBody PracticeSessionRequest request) {
+        return service.create(authentication.getName(), request.questionId(), request.practiceMode());
+    }
+
+    @GetMapping("/{sessionId}")
+    public PracticeSession get(Authentication authentication, @PathVariable String sessionId) {
+        return service.get(authentication.getName(), sessionId);
+    }
+
+    @PostMapping("/{sessionId}/complete")
+    public PracticeSession complete(Authentication authentication, @PathVariable String sessionId) {
+        return service.complete(authentication.getName(), sessionId);
+    }
+
+    @PostMapping("/{sessionId}/abandon")
+    public PracticeSession abandon(Authentication authentication, @PathVariable String sessionId) {
+        return service.abandon(authentication.getName(), sessionId);
+    }
+}

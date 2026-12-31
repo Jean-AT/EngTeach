@@ -29,6 +29,8 @@ public class SecurityConfiguration {
                         .permitAll()
                         .requestMatchers("/api/v1/learner/**")
                         .authenticated()
+                        .requestMatchers("/api/v1/sessions/**")
+                        .authenticated()
                         .anyRequest()
                         .permitAll())
                 .exceptionHandling(exception -> exception.authenticationEntryPoint(authenticationEntryPoint))
