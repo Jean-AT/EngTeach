@@ -2,6 +2,7 @@ package com.engteach.profile;
 
 import com.engteach.api.DomainConflictException;
 import com.engteach.api.ResourceNotFoundException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -20,14 +21,20 @@ public final class LearnerProfileService {
     }
 
     public LearnerProfile create(String learnerId, LearnerProfileRequest request) {
-        if (repository.findByLearnerId(learnerId).isPresent()) {
+        LearnerProfile profile = request.toProfile(learnerId);
+        try {
+            repository.create(profile);
+        } catch (DuplicateKeyException duplicate) {
             throw new DomainConflictException("Learner profile already exists");
         }
-        return repository.save(request.toProfile(learnerId));
+        return profile;
     }
 
     public LearnerProfile update(String learnerId, LearnerProfileRequest request) {
-        get(learnerId);
-        return repository.save(request.toProfile(learnerId));
+        LearnerProfile profile = request.toProfile(learnerId);
+        if (!repository.update(profile)) {
+            throw new ResourceNotFoundException("Learner profile was not found");
+        }
+        return profile;
     }
 }

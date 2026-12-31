@@ -4,6 +4,7 @@ import com.engteach.api.DomainConflictException;
 import com.engteach.api.ResourceNotFoundException;
 import com.engteach.profile.PracticeMode;
 import com.engteach.question.QuestionRepository;
+import java.util.List;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -61,16 +62,25 @@ public final class PracticeSessionService {
         return repository.createRetry(learnerId, original);
     }
 
-    public PracticeAttempt submitAnswer(String learnerId, String sessionId, String answerText) {
+    public PracticeAttempt submitAnswer(String learnerId, String sessionId, AnswerRequest answer) {
         PracticeSession session = get(learnerId, sessionId);
         if (session.status() != SessionStatus.IN_PROGRESS) {
             throw new DomainConflictException("Practice session is not accepting answers");
         }
         try {
-            return attemptRepository.submit(learnerId, session, answerText);
+            return attemptRepository.submit(learnerId, session, answer);
         } catch (IllegalStateException exception) {
             throw new DomainConflictException("An answer has already been submitted for this session");
         }
+    }
+
+    public List<PracticeAttempt> history(String learnerId) {
+        return attemptRepository.findHistory(learnerId);
+    }
+
+    public List<PracticeAttempt> history(String learnerId, String sessionId) {
+        get(learnerId, sessionId);
+        return attemptRepository.findHistory(sessionId, learnerId);
     }
 
     private void ensureInProgress(String learnerId, String sessionId) {

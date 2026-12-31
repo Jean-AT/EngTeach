@@ -17,7 +17,10 @@ public record NvidiaProperties(
     }
 
     public boolean isConfigured() {
-        return apiKey != null && !apiKey.isBlank();
+        return apiKey != null
+                && !apiKey.isBlank()
+                && !apiKey.equals("local-placeholder")
+                && !apiKey.equals("replace-with-your-nvidia-api-key");
     }
 
     @Override

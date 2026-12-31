@@ -93,9 +93,9 @@ An empty catalog is a successful `200` response with `items: []`, not an error.
 { "questionId": "q-123", "practiceMode": "TYPED" }
 ```
 
-It returns `201 Created` with `{ "id", "questionId", "status": "IN_PROGRESS" }`. `GET
+It returns `201 Created` with `sessionId`, `questionId` and `status` set to `IN_PROGRESS`. `GET
 /api/v1/sessions/{sessionId}` returns the session and its current status. Valid statuses are
-`IN_PROGRESS`, `SUBMITTED`, `EVALUATED`, and `ABANDONED`.
+`IN_PROGRESS`, `SUBMITTED`, `COMPLETED`, and `ABANDONED`.
 
 ### Answers
 
@@ -105,34 +105,32 @@ It returns `201 Created` with `{ "id", "questionId", "status": "IN_PROGRESS" }`.
 { "text": "The dependency inversion principle moves policy away from implementation details." }
 ```
 
-It returns `200 OK` with `{ "sessionId", "status": "SUBMITTED", "submittedAt" }`. A blank answer
-is a `400 VALIDATION_ERROR`; submitting an already completed session is a `409 DOMAIN_CONFLICT`.
+The trimmed text must contain 20–5000 characters. A voice answer submits the approved
+transcript as `text`, sets `practiceMode` to `VOICE` and may include `durationMillis` from 1 to
+60000. The response is a saved attempt with `evaluationStatus` set to `PENDING`. A repeated
+submission returns `409 DOMAIN_CONFLICT`. Read the existing attempt before retrying.
 
 ### Feedback
 
-`GET /api/v1/sessions/{sessionId}/feedback` returns the evaluation when available:
+The client requests feedback immediately after saving the answer with
+`POST /api/v1/sessions/{sessionId}/feedback`. The endpoint returns the same attempt with
+`evaluationStatus` set to `COMPLETED`. The `evaluationResultJson` field contains serialized
+`notes`, optional model `result`, `status`, evaluated and unavailable dimensions and the version
+trace. `AI_NOT_CONFIGURED` and `RETRYABLE_AI_UNAVAILABLE` identify local notes. A successful
+model evaluation uses `COMPLETE` and four scores from 0 to 5.
 
-```json
-{
-  "sessionId": "s-123",
-  "status": "READY",
-  "summary": "Clear explanation with one missing trade-off.",
-  "strengths": ["Correct principle"],
-  "improvements": ["Mention testability"],
-  "score": 78
-}
-```
+`GET /api/v1/sessions/{sessionId}/feedback` reads the saved attempt. A pending attempt
+returns `202` and can be evaluated with the POST above. A completed attempt returns `200`.
+Repeated POSTs reuse the result. The explicit `?retryAi=true` flag can upgrade fallback
+notes when a provider is available. Successful AI feedback is never replaced.
 
-Before evaluation, the endpoint returns `202 Accepted` with `status: "PENDING"`. If no feedback
-exists after a completed session, the client shows the feedback empty state and offers refresh.
+`GET /api/v1/sessions/history` lists the current learner's attempts across all questions,
+newest first. `GET /api/v1/sessions/{sessionId}/history` returns its chronological retry chain.
 
 ### Retries
 
-`POST /api/v1/sessions/{sessionId}/retries` creates a new attempt from the same question:
-
-```json
-{ "sourceSessionId": "s-123" }
-```
+`POST /api/v1/sessions/{sessionId}/retries` opens another session for the same question.
+It takes the parent session ID from the path and requires no request body.
 
 It returns `201 Created` with the new `sessionId` and `status: "IN_PROGRESS"`. Retry creation is
 explicit and never silently resubmits an answer.

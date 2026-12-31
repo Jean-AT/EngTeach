@@ -18,3 +18,5 @@ target/
 client/node_modules/
 client/dist/
 client/tsconfig.tsbuildinfo
+client/test-results/
+client/playwright-report/

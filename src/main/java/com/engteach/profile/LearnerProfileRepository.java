@@ -6,5 +6,7 @@ public interface LearnerProfileRepository {
 
     Optional<LearnerProfile> findByLearnerId(String learnerId);
 
-    LearnerProfile save(LearnerProfile profile);
+    void create(LearnerProfile profile);
+
+    boolean update(LearnerProfile profile);
 }

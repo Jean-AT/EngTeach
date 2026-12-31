@@ -1,5 +1,6 @@
 package com.engteach.ai;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
 public record EvaluationResult(
@@ -26,7 +27,7 @@ public record EvaluationResult(
                 pronunciation);
     }
 
-    public record Score(int value, String rationale) {}
+    public record Score(@JsonProperty(required = true) int value, String rationale) {}
 
-    public record Pronunciation(boolean evaluated, Integer score, String note) {}
+    public record Pronunciation(@JsonProperty(required = true) boolean evaluated, Integer score, String note) {}
 }

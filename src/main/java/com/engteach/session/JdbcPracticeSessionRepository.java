@@ -30,8 +30,7 @@ public final class JdbcPracticeSessionRepository implements PracticeSessionRepos
     public PracticeSession create(String learnerId, String questionId, PracticeMode practiceMode) {
         String sessionId = UUID.randomUUID().toString();
         jdbcTemplate.update(
-                "INSERT INTO learners (learner_id) SELECT :learnerId WHERE NOT EXISTS "
-                        + "(SELECT 1 FROM learners WHERE learner_id = :learnerId)",
+                "INSERT INTO learners (learner_id) VALUES (:learnerId) ON CONFLICT DO NOTHING",
                 new MapSqlParameterSource("learnerId", learnerId));
         jdbcTemplate.update(
                 "INSERT INTO practice_sessions (session_id, learner_id, question_id, practice_mode, status) "
