@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import FeedbackPanel from "./FeedbackPanel";
+import AttemptComparison from "./AttemptComparison";
 
 type FeedbackState = "idle" | "loading" | "success" | "failure";
 
@@ -56,6 +57,7 @@ export default function TypedPracticeDraft({ onEvaluate }: Props) {
         </p>
       </form>
       <FeedbackPanel feedback={null} />
+      <AttemptComparison comparison={null} />
     </section>
   );
 }

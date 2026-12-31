@@ -16,7 +16,7 @@ public final class JdbcPracticeSessionRepository implements PracticeSessionRepos
     private static final String SELECT_COLUMNS =
             """
             SELECT session_id, learner_id, question_id, practice_mode, status, attempt_count,
-                   started_at, completed_at, abandoned_at
+                   attempt_number, parent_session_id, started_at, completed_at, abandoned_at
             FROM practice_sessions
             """;
 
@@ -59,6 +59,24 @@ public final class JdbcPracticeSessionRepository implements PracticeSessionRepos
     }
 
     @Override
+    public PracticeSession createRetry(String learnerId, PracticeSession original) {
+        String sessionId = UUID.randomUUID().toString();
+        jdbcTemplate.update(
+                "INSERT INTO practice_sessions (session_id, learner_id, question_id, practice_mode, status, "
+                        + "attempt_number, parent_session_id) VALUES (:sessionId, :learnerId, :questionId, "
+                        + ":practiceMode, :status, :attemptNumber, :parentSessionId)",
+                new MapSqlParameterSource()
+                        .addValue("sessionId", sessionId)
+                        .addValue("learnerId", learnerId)
+                        .addValue("questionId", original.questionId())
+                        .addValue("practiceMode", original.practiceMode().name())
+                        .addValue("status", SessionStatus.IN_PROGRESS.name())
+                        .addValue("attemptNumber", original.attemptNumber() + 1)
+                        .addValue("parentSessionId", original.sessionId()));
+        return findByIdAndLearner(sessionId, learnerId).orElseThrow();
+    }
+
+    @Override
     public PracticeSession transition(
             String sessionId, String learnerId, SessionStatus expected, SessionStatus target) {
         String timestampColumn = target == SessionStatus.COMPLETED ? "completed_at" : "abandoned_at";
@@ -84,6 +102,8 @@ public final class JdbcPracticeSessionRepository implements PracticeSessionRepos
                 PracticeMode.valueOf(resultSet.getString("practice_mode")),
                 SessionStatus.valueOf(resultSet.getString("status")),
                 resultSet.getInt("attempt_count"),
+                resultSet.getInt("attempt_number"),
+                resultSet.getString("parent_session_id"),
                 resultSet.getObject("started_at", OffsetDateTime.class),
                 resultSet.getObject("completed_at", OffsetDateTime.class),
                 resultSet.getObject("abandoned_at", OffsetDateTime.class));

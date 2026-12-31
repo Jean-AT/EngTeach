@@ -53,6 +53,12 @@ class PracticeSessionIntegrationTests {
         mockMvc.perform(withBearer(post("/api/v1/sessions/" + sessionId + "/abandon"), token))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("DOMAIN_CONFLICT"));
+
+        mockMvc.perform(withBearer(post("/api/v1/sessions/" + sessionId + "/retries"), token))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.attemptNumber").value(2))
+                .andExpect(jsonPath("$.parentSessionId").value(sessionId));
     }
 
     @Test
