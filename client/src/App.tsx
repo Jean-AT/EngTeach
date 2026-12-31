@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { loadProfile, Profile, saveProfile } from "./api";
+import TypedPracticeDraft from "./components/TypedPracticeDraft";
 
 const initialProfile: Profile = {
   careerRole: "BACKEND_ENGINEER",
@@ -54,7 +55,7 @@ export default function App() {
     }
   }
 
-  if (state === "loading") return <main className="shell"><p role="status">Loading your profile…</p></main>;
+  if (state === "loading") return <main className="shell"><p aria-live="polite" role="status">Loading your profile…</p></main>;
   if (state === "failure" && !profile.goals) {
     return <main className="shell"><div className="error" role="alert">{error}</div><button onClick={() => window.location.reload()}>Try again</button></main>;
   }
@@ -74,9 +75,10 @@ export default function App() {
         <label>Goals<textarea required minLength={1} maxLength={1000} value={profile.goals} onChange={(event) => update("goals", event.target.value)} placeholder="What do you want to communicate more clearly?" /></label>
         <fieldset><legend>Practice preference</legend>{(["TYPED", "VOICE", "BOTH"] as const).map((value) => <label className="radio" key={value}><input type="radio" name="practiceMode" checked={profile.preferredPracticeMode === value} onChange={() => update("preferredPracticeMode", value)} />{value === "TYPED" ? "Typing" : value === "VOICE" ? "Speaking" : "Both"}</label>)}</fieldset>
         <p className="optional">Microphone setup is optional. You can skip it and continue with typed practice.</p>
-        {error && <div className="error" role="alert">{error}</div>}
+        {error && <div aria-live="assertive" className="error" role="alert">{error}</div>}
         <button disabled={state === "saving"} type="submit">{state === "saving" ? "Saving…" : state === "saved" ? "Saved · Continue" : "Save and continue"}</button>
       </form>
+      <TypedPracticeDraft />
     </main>
   );
 }
