@@ -1,0 +1,10 @@
+server:
+  address: 127.0.0.1
+
+engteach:
+  nvidia:
+    # Keep one generation inside the browser deadline. The learner can retry explicitly.
+    max-attempts: 1
+    read-timeout-millis: ${NVIDIA_READ_TIMEOUT_MILLIS:45000}
+  identity:
+    secret: ${ENGTEACH_IDENTITY_SECRET:}

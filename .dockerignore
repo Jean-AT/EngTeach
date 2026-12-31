@@ -1,0 +1,7 @@
+.git
+.gradle
+build
+client/node_modules
+client/dist
+.env
+*.log
