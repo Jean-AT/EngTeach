@@ -23,7 +23,7 @@ class DevelopmentStartupTests {
 
     @Test
     void developmentStartsWithoutCredentialsAndReportsThemAsUnconfigured() throws Exception {
-        mockMvc.perform(get("/api/system/status"))
+        mockMvc.perform(get("/api/v1/system/status"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nvidiaConfigured").value(false))
                 .andExpect(jsonPath("$.databaseConfigured").value(false));

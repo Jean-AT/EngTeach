@@ -33,7 +33,7 @@ class EngTeachApplicationTests {
 
     @Test
     void statusReportsConfiguredServicesWithoutReturningCredentials() throws Exception {
-        mockMvc.perform(get("/api/system/status"))
+        mockMvc.perform(get("/api/v1/system/status"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.application").value("engteach"))
                 .andExpect(jsonPath("$.nvidiaConfigured").value(true))
