@@ -1,9 +1,13 @@
 import { expect, Page, test } from "@playwright/test";
+import type { PracticeAttempt, Question } from "../src/api";
+import { examples } from "../src/examples";
+import { questionLessons } from "../src/questionLessons";
 
 const first = "First, um, I used a repository because I wanted to test the service in isolation.";
 const improved = "First, I used a repository to keep the data layer separate. As a result, our tests ran faster.";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const question = (page: Page) => page.getByRole("heading", { level: 1 });
+const localNotesReady = (page: Page) => page.getByRole("status").filter({ hasText: "Local practice notes are ready." });
 
 async function onboard(page: Page, voice = false) {
   await page.goto("/");
@@ -39,7 +43,15 @@ test.beforeEach(async ({ request }) => {
 });
 
 test("profile, library, saved draft, feedback, retry, next question and private history", async ({ page }) => {
+  const catalog = page.waitForResponse("**/api/v1/questions");
   await onboard(page);
+  const { items }: { items: Question[] } = await (await catalog).json();
+  for (const { id } of items) {
+    const lesson = questionLessons[id];
+    expect(lesson, id).toBeDefined();
+    expect(Object.values(lesson!).every(field => field.trim().length > 0), id).toBe(true);
+    expect(examples[id], id).toBeTruthy();
+  }
   await expect(page.getByRole("heading", { name: /Question library/ })).toContainText("34");
   await expect(page.getByLabel("Your answer")).toHaveCount(0);
   const recommended = page.locator(".hero h2");
@@ -63,6 +75,7 @@ test("profile, library, saved draft, feedback, retry, next question and private 
   await expect(input).toHaveValue(first);
   await button(page, "Get feedback").click();
   await expect(page.getByRole("heading", { name: "Local practice notes" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Practice cards" })).toHaveCount(0);
   await expect(page.getByText("Mention testability")).toBeVisible();
   await expect(page.getByText(/a Java checkout service takes an OrderRepository/)).toBeVisible();
   await expect(page.getByText(/Listen for “um”/)).toBeVisible();
@@ -79,7 +92,7 @@ test("profile, library, saved draft, feedback, retry, next question and private 
   await expect(question(page)).not.toHaveText(prompt);
   await input.fill("For example, I would measure latency before changing the architecture.");
   await button(page, "Get feedback").click();
-  await expect(page.getByText(/Feedback ready/)).toBeVisible();
+  await expect(localNotesReady(page)).toBeVisible();
   await page.reload();
   await button(page, "History").click();
   await expect(button(page, "View feedback")).toHaveCount(3);
@@ -102,6 +115,158 @@ test("profile, library, saved draft, feedback, retry, next question and private 
   await expect(page.getByText("No answers yet")).toBeVisible();
 });
 
+test("a timeout shows local notes and an explicit retry replaces them with AI coaching", async ({ page }) => {
+  await page.route("**/api/v1/system/status", route =>
+    route.fulfill({ json: { pilotEnabled: true, nvidiaConfigured: true } }));
+  const requests: string[] = [];
+  await page.route("**/sessions/*/feedback*", async route => {
+    const url = new URL(route.request().url());
+    requests.push(url.search);
+    const response = await route.fetch();
+    const attempt = await response.json();
+    const feedback = JSON.parse(attempt.evaluationResultJson);
+    if (url.searchParams.get("retryAi") === "true") {
+      feedback.status = "COMPLETE";
+      feedback.trace.modelVersion = "test-model";
+      const score = { value: 4, rationale: "The example explains your choice." };
+      feedback.result = {
+        grammar: score, relevance: score, technicalCommunication: score, clarity: score,
+        strengths: ["You explained isolation."], improvements: ["Name the trade-off."],
+        improvedAnswer: "I used a repository to isolate the service in my tests.",
+      };
+    } else {
+      feedback.status = "RETRYABLE_AI_UNAVAILABLE";
+      feedback.failure = "TIMEOUT";
+    }
+    await route.fulfill({ response, json: { ...attempt, evaluationResultJson: JSON.stringify(feedback) } });
+  });
+
+  await start(page);
+  await page.getByLabel("Your answer").fill(first);
+  await button(page, "Get feedback").click();
+  await expect(localNotesReady(page)).toBeVisible();
+  await expect(page.getByText(/The AI coach took too long/)).toBeVisible();
+  await expect(page.getByText(/Overall score/)).toHaveCount(0);
+  expect(requests).toEqual([""]);
+  await button(page, "Retry AI feedback").click();
+  await expect(page.getByRole("status")).toContainText("AI coaching is ready.");
+  await expect(page.getByText("Evaluated by test-model")).toBeVisible();
+  await expect(page.getByText("Overall score · 4 / 5")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Practice cards" })).toHaveCount(0);
+  await expect(page.getByText("I used a repository to isolate the service in my tests.")).toBeVisible();
+  await expect(button(page, "Retry AI feedback")).toHaveCount(0);
+  expect(requests).toEqual(["", "?retryAi=true"]);
+  await button(page, "History").click();
+  await expect(button(page, "View feedback")).toHaveCount(1);
+});
+
+function scoredAttempt(attempt: PracticeAttempt, values: [number, number, number, number], improvedAnswer: string) {
+  const feedback = JSON.parse(attempt.evaluationResultJson!);
+  const [grammar, clarity, relevance, technicalCommunication] = values;
+  const score = (value: number) => ({ value, rationale: "A test explanation for this score." });
+  feedback.status = "COMPLETE";
+  feedback.trace.modelVersion = "test-model";
+  feedback.result = {
+    grammar: score(grammar), clarity: score(clarity), relevance: score(relevance),
+    technicalCommunication: score(technicalCommunication), improvedAnswer,
+    strengths: ["You used an example."], improvements: ["Explain your choice."],
+  };
+  return { ...attempt, evaluationResultJson: JSON.stringify(feedback) };
+}
+
+test("each low skill gets a targeted practice card, with no new evaluations in history", async ({ page }) => {
+  const original = "Yesterday I use an interface to test my checkout service.";
+  const revision = "Yesterday I used an interface to test my checkout service.";
+  let evaluations = 0;
+  await page.route("**/sessions/*/feedback*", async route => {
+    evaluations++;
+    const response = await route.fetch();
+    await route.fulfill({ response, json: scoredAttempt(await response.json(), [1, 2, 2, 0], revision) });
+  });
+  await onboard(page);
+  await page.getByLabel("Search questions").fill("dependency inversion");
+  await button(page, "Start").click();
+  await page.getByLabel("Your answer").fill(original);
+  await button(page, "Get feedback").click();
+  await expect(page.getByText("Overall score · 1.25 / 5")).toBeVisible();
+  const cards = page.getByRole("region", { name: "Practice cards" });
+  await expect(cards.getByRole("article")).toHaveCount(4);
+  await page.getByRole("link", { name: "View practice cards" }).click();
+  await expect(cards.getByRole("article").first()).toHaveAccessibleName("Technical communication practice");
+  const concept = cards.getByRole("article", { name: "Technical communication practice" });
+  await expect(concept.getByRole("heading", { name: "Dependency inversion" })).toBeVisible();
+  await expect(concept.getByText(/Business rules and storage code/)).toBeVisible();
+  const explanation = concept.getByText(/The test supplies a different implementation/);
+  await expect(explanation).toBeHidden();
+  await concept.getByText("Check your answer").press("Enter");
+  await expect(explanation).toBeVisible();
+  await page.getByRole("link", { name: "Practice grammar" }).click();
+  const grammar = cards.getByRole("article", { name: "Grammar practice" });
+  await expect(grammar).toBeInViewport();
+  await expect(grammar.getByText(original)).toBeVisible();
+  await expect(grammar).toContainText(revision);
+  await expect(grammar.locator("mark")).toHaveText("used");
+  const clarity = cards.getByRole("article", { name: "Clarity practice" });
+  await expect(clarity.getByRole("listitem")).toHaveCount(3);
+  await expect(clarity).toContainText("I keep business rules independent of storage.");
+  const relevance = cards.getByRole("article", { name: "Relevance practice" });
+  await expect(relevance).toContainText("Name the interface");
+  const checkpoint = relevance.getByRole("checkbox", { name: "Mention testability" });
+  await checkpoint.check();
+  await expect(checkpoint).toBeChecked();
+
+  await page.route("**/sessions/history", async route => {
+    const response = await route.fetch();
+    const [attempt] = await response.json();
+    await route.fulfill({ response, json: [scoredAttempt(attempt, [1, 2, 2, 0], revision)] });
+  });
+  await page.reload();
+  await button(page, "History").click();
+  await button(page, "View feedback").click();
+  await expect(cards.getByRole("article")).toHaveCount(4);
+  await expect(checkpoint).not.toBeChecked();
+  expect(evaluations).toBe(1);
+});
+
+test("a 2 gets its own card above a competent average, while 3 and higher do not", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 760 });
+  await page.route("**/sessions/*/feedback", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: scoredAttempt(await response.json(), [5, 3, 5, 2], improved) });
+  });
+  await onboard(page);
+  await page.getByLabel("Search questions").fill("idempotency");
+  await button(page, "Start").click();
+  await page.getByLabel("Your answer").fill("I would check the payment before trying to charge the same user again.");
+  await button(page, "Get feedback").click();
+  await expect(page.getByText("Overall score · 3.75 / 5")).toBeVisible();
+  const cards = page.getByRole("region", { name: "Practice cards" });
+  await expect(cards.getByRole("article")).toHaveCount(1);
+  await expect(cards.getByRole("heading", { name: "Idempotency" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Practice clarity" })).toHaveCount(0);
+  await cards.getByText("Check your answer").click();
+  await expect(cards.getByText(/Reuse the original key/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("a voice card labels an unchanged rewrite as example practice instead of claiming a correction", async ({ page }) => {
+  await page.route("**/sessions/*/feedback", async route => {
+    const response = await route.fetch();
+    const attempt = await response.json();
+    await route.fulfill({ response, json: scoredAttempt(attempt, [2, 3, 4, 5], attempt.answerText) });
+  });
+  await start(page, true);
+  await record(page);
+  await page.getByLabel("Approved transcript").fill(first);
+  await button(page, "Approve transcript and get feedback").click();
+  const grammar = page.getByRole("article", { name: "Grammar practice" });
+  await expect(grammar.getByText("Your transcript")).toBeVisible();
+  await expect(grammar.getByText(first)).toHaveCount(1);
+  await expect(grammar.getByText("Example phrasing")).toBeVisible();
+  await expect(grammar.locator("mark")).toHaveCount(0);
+  await expect(page.getByLabel("Replay recording")).toBeVisible();
+});
+
 test("failed catalog and feedback requests recover without a second submission", async ({ page }) => {
   await page.route("**/api/v1/questions", route => route.fulfill({status: 500, json: {code: "INTERNAL_ERROR"}}));
   await onboard(page);
@@ -121,7 +286,7 @@ test("failed catalog and feedback requests recover without a second submission",
   await button(page, "History").click();
   await button(page, "Open answer").click();
   await button(page, "Get saved answer feedback").click();
-  await expect(page.getByText(/Feedback ready/)).toBeVisible();
+  await expect(localNotesReady(page)).toBeVisible();
   await button(page, "History").click();
   await expect(button(page, "View feedback")).toHaveCount(1);
 });
@@ -139,7 +304,7 @@ test("voice recording works without live recognition, supports playback and type
   await expect(page.getByText(/Audio format verified/)).toBeVisible();
   await page.getByLabel("Approved transcript").fill(first);
   await button(page, "Approve transcript and get feedback").click();
-  await expect(page.getByText(/Feedback ready/)).toBeVisible();
+  await expect(localNotesReady(page)).toBeVisible();
   await expect(page.getByText("Your approved transcript")).toBeVisible();
   await expect(page.getByText(first)).toBeVisible();
   await expect(page.getByLabel("Replay recording")).toBeVisible();
@@ -249,7 +414,7 @@ test("a lost answer response recovers the stored attempt on an explicit retry", 
   await button(page, "Get feedback").click();
   await expect(page.getByRole("alert")).toBeVisible();
   await button(page, "Get feedback").click();
-  await expect(page.getByText(/Feedback ready/)).toBeVisible();
+  await expect(localNotesReady(page)).toBeVisible();
   await page.reload();
   await button(page, "History").click();
   await expect(button(page, "View feedback")).toHaveCount(1);

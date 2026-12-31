@@ -181,6 +181,28 @@ audio { width: 100%; }
 .feedback-columns .improve { background: #fff5e8; }
 .improve h3 { color: #8a5008; }
 .example p { color: var(--ink); margin-bottom: 10px; }
+.practice-link { color: var(--blue); font-size: .92rem; font-weight: 650; text-underline-offset: 4px; }
+.score { display: flex; flex-direction: column; align-items: flex-start; }
+.score .practice-link { margin-top: auto; padding-top: 12px; }
+.practice-cards { margin-block: 10px; }
+.practice-card, #practice-cards { scroll-margin-block-start: 22px; }
+.practice-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.practice-card h3 { font-size: 1.3rem; line-height: 1.3; }
+.practice-card h3 + p { margin-top: 0; color: var(--ink); }
+.practice-score { color: #855011; background: #fff3df; border-radius: 8px; padding: 4px 10px; font-size: .86rem; font-weight: 700; }
+.practice-inset, .wording > div, .practice-checklist { padding: 18px; border-radius: 12px; background: #f3f6fb; }
+.practice-inset p, .wording p { margin-top: 6px; color: var(--ink); }
+.practice-inset details { margin-top: 12px; }
+.practice-inset details p { padding-top: 12px; border-top: 1px solid var(--line); }
+.practice-inset strong, .wording strong { color: var(--blue); font-size: .92rem; }
+.wording > div:last-child { background: #eaf8f2; }
+.wording > div:last-child strong { color: var(--green); }
+.wording mark { background: #b6efda; color: #09422f; font-weight: 650; border-radius: 3px; }
+.sentence-steps { display: grid; gap: 10px; padding-left: 1.45em; }
+.sentence-steps li { margin: 0; padding-left: 5px; }
+.sentence-steps li::marker { color: var(--blue); font-weight: 700; }
+.practice-checklist legend { float: left; width: 100%; padding: 0 0 8px; }
+.practice-checklist label { clear: both; min-height: 38px; font-weight: 450; }
 .next { padding: 12px; background: white; border: 1px solid var(--line); border-radius: 15px; box-shadow: 0 4px 24px #12265c12; }
 .stats { grid-template-columns: repeat(4, 1fr); gap: 14px; }
 .stats > div { background: white; padding: 18px; border: 1px solid var(--line); border-radius: 14px; color: var(--muted); }
@@ -194,6 +216,9 @@ audio { width: 100%; }
   .filters input { grid-column: 1/-1; }
 }
 @media (max-width: 640px) {
+  .practice-inset, .wording > div, .practice-checklist { padding: 14px; }
+  .practice-card .eyebrow { font-size: .7rem; letter-spacing: .07em; }
+  .practice-checklist label { min-height: 44px; }
   .top .wrap { min-height: 60px; padding: 12px 0; flex-wrap: wrap; gap: 10px; }
   .brand { font-size: 1.2rem; gap: 7px; }
   .brand svg { width: 29px; height: 29px; }

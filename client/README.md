@@ -13,6 +13,14 @@ The browser keeps its bearer token at `engteach.identityToken`. Use a separate b
 
 For a **one-time local upgrade** from an in-memory server, the optional build flag `VITE_PILOT_PROFILE_IMPORT=true` displays **Restore previous profile** for an existing participant with no stored profile. This requires an authenticated, read-only proxy from `GET /api/v1/pilot/previous-profile` to the previous server's `GET /api/v1/learner/profile`. Keep that server available until participants have reviewed and saved their own profiles. Leave the flag off for a fresh setup.
 
+## Practice cards
+
+An AI score of 0, 1 or 2 opens a practice card for that skill, starting with the lowest score. The rubric marks 3/5 as competent. Grammar compares the typed answer or approved transcript with the saved rewrite. Clarity breaks a sample into short steps. Relevance provides a self-check against the interview criteria. Technical communication explains the concept and includes a question with a revealable answer.
+
+Opening cards in feedback or history uses the existing evaluation without contacting the model. Checklist selections last while the feedback is open and leave scores unchanged. Local notes have no scores or cards.
+
+When adding a question, include its ID in `src/questionLessons.ts` and `src/examples.ts`. The browser suite checks coverage against the question catalog.
+
 ## Build and test
 
 ```bash

@@ -4,6 +4,7 @@ import {
   Profile, Question, resumeSession, retrySession, savedAttempt, Session, startSession, submitAnswer,
 } from "../api";
 import { draftKey, orderQuestions, sessionKey } from "../practice";
+import { readFeedback } from "../feedback";
 import PracticeEntry from "./PracticeEntry";
 import PracticeHistory from "./PracticeHistory";
 import FeedbackPanel from "./FeedbackPanel";
@@ -131,10 +132,12 @@ export default function Workspace({ profile, onProfile, onSignOut, initialNotice
   }
 
   async function evaluate(attempt: PracticeAttempt, audio?: Blob, retry = false) {
-    setBusy("Preparing feedback…");
+    setBusy(config.nvidiaConfigured ? "Your answer is saved. Waiting for AI coaching…" : "Preparing local practice notes…");
     const evaluated = await getFeedback(attempt.sessionId, retry);
     remember(evaluated);
-    go({ page: "Feedback", attempt: evaluated, audio }, "Feedback ready. Your answer is saved in History.");
+    const feedback = readFeedback(evaluated);
+    const message = feedback?.result ? "AI coaching is ready." : feedback ? "Local practice notes are ready." : "Feedback is pending.";
+    go({ page: "Feedback", attempt: evaluated, audio }, message + " Your answer is saved in History.");
   }
 
   function answer(session: Session, text: string, mode: Mode, audio?: Blob, duration?: number) {

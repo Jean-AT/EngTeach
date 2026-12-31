@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.EnumSet;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -15,8 +16,7 @@ public final class EvaluationService {
     private final AiUsageMetrics usageMetrics;
     private final ObservabilityMetrics observabilityMetrics;
     private final AiEvaluationResponseParser parser;
-    private final AiProviderResilience<ModelFeedback> resilience =
-            new AiProviderResilience<>(2, 30, Duration.ofMinutes(1), Clock.systemUTC());
+    private final AiProviderResilience<ModelFeedback> resilience;
 
     private record ModelFeedback(EvaluationResult result, String model) {}
 
@@ -25,12 +25,14 @@ public final class EvaluationService {
             EvaluationPromptTemplate promptTemplate,
             AiUsageMetrics usageMetrics,
             ObservabilityMetrics observabilityMetrics,
-            ObjectMapper mapper) {
+            ObjectMapper mapper,
+            @Value("${engteach.nvidia.max-attempts:2}") int maxAttempts) {
         this.provider = provider;
         this.promptTemplate = promptTemplate;
         this.usageMetrics = usageMetrics;
         this.observabilityMetrics = observabilityMetrics;
         this.parser = new AiEvaluationResponseParser(mapper);
+        this.resilience = new AiProviderResilience<>(maxAttempts, 30, Duration.ofMinutes(1), Clock.systemUTC());
     }
 
     public EvaluationOutcome evaluate(EvaluationRequest request) {
@@ -38,7 +40,7 @@ public final class EvaluationService {
         try {
             PracticeNotes notes = PracticeNotes.analyze(request.promptInput(), request.answerGuidance());
             if (!provider.isConfigured()) {
-                return local(notes, EvaluationStatus.AI_NOT_CONFIGURED);
+                return local(notes, EvaluationStatus.AI_NOT_CONFIGURED, null);
             }
             EvaluationPrompt prompt = promptTemplate.build(request.promptInput());
             try {
@@ -54,23 +56,25 @@ public final class EvaluationService {
                         EnumSet.complementOf(EnumSet.of(EvaluationDimension.PRONUNCIATION)),
                         EnumSet.of(EvaluationDimension.PRONUNCIATION),
                         EvaluationStatus.COMPLETE,
+                        null,
                         new EvaluationTrace(EvaluationRubric.SCHEMA_VERSION, prompt.version(), completion.model()));
             } catch (RetryableAiProviderException | AiRateLimitException failure) {
                 usageMetrics.record(false);
-                return local(notes, EvaluationStatus.RETRYABLE_AI_UNAVAILABLE);
+                return local(notes, EvaluationStatus.RETRYABLE_AI_UNAVAILABLE, EvaluationFailure.classify(failure));
             }
         } finally {
             observabilityMetrics.recordEvaluation(System.nanoTime() - started);
         }
     }
 
-    private static EvaluationOutcome local(PracticeNotes notes, EvaluationStatus status) {
+    private static EvaluationOutcome local(PracticeNotes notes, EvaluationStatus status, EvaluationFailure failure) {
         return new EvaluationOutcome(
                 notes,
                 null,
                 EnumSet.of(EvaluationDimension.TEXT_SIGNALS),
                 EnumSet.complementOf(EnumSet.of(EvaluationDimension.TEXT_SIGNALS)),
                 status,
+                failure,
                 new EvaluationTrace(EvaluationRubric.SCHEMA_VERSION, EvaluationPromptTemplate.VERSION, null));
     }
 
@@ -102,6 +106,7 @@ public final class EvaluationService {
             Set<EvaluationDimension> evaluatedDimensions,
             Set<EvaluationDimension> unavailableDimensions,
             EvaluationStatus status,
+            EvaluationFailure failure,
             EvaluationTrace trace) {}
 
     public record EvaluationTrace(String rubricVersion, String promptVersion, String modelVersion) {}

@@ -10,8 +10,14 @@ import static org.mockito.Mockito.when;
 
 import com.engteach.system.ObservabilityMetrics;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.http.HttpTimeoutException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
 
 class EvaluationServiceTests {
     private static final String VALID =
@@ -28,13 +34,15 @@ class EvaluationServiceTests {
             new EvaluationPromptTemplate(),
             new AiUsageMetrics(),
             new ObservabilityMetrics(),
-            new ObjectMapper());
+            new ObjectMapper(),
+            2);
 
     @Test
     void storesActualModelScoresAndNotesWithoutScoringPronunciation() {
         when(provider.isConfigured()).thenReturn(true);
         when(provider.complete(any())).thenReturn(new AiProviderResult(VALID, "fake"));
         var outcome = service.evaluate(request("attempt-a"));
+        assertThat(outcome.failure()).isNull();
         assertThat(outcome.result().grammar().value()).isEqualTo(4);
         assertThat(outcome.result().relevance().value()).isEqualTo(2);
         assertThat(outcome.result().improvedAnswer()).contains("rolled back");
@@ -58,15 +66,52 @@ class EvaluationServiceTests {
                 .thenReturn(new AiProviderResult(VALID, "fake"));
         var outcome = service.evaluate(request("attempt"));
         assertThat(outcome.status()).isEqualTo(EvaluationService.EvaluationStatus.RETRYABLE_AI_UNAVAILABLE);
+        assertThat(outcome.failure()).isEqualTo(EvaluationFailure.INVALID_RESPONSE);
         assertThat(outcome.result()).isNull();
         assertThat(outcome.notes().improvements()).contains("Include an observable result.");
         assertThat(service.evaluate(request("attempt")).result()).isNotNull();
     }
 
     @Test
+    void aSingleAllowedAttemptReportsNestedTimeoutAndLeavesRetryToTheLearner() {
+        when(provider.isConfigured()).thenReturn(true);
+        when(provider.complete(any()))
+                .thenThrow(new ResourceAccessException("provider details", new HttpTimeoutException("timeout")))
+                .thenReturn(new AiProviderResult(VALID, "fake"));
+        var pilot = new EvaluationService(
+                provider,
+                new EvaluationPromptTemplate(),
+                new AiUsageMetrics(),
+                new ObservabilityMetrics(),
+                new ObjectMapper(),
+                1);
+        var timedOut = pilot.evaluate(request("attempt"));
+        assertThat(timedOut.failure()).isEqualTo(EvaluationFailure.TIMEOUT);
+        assertThat(timedOut.result()).isNull();
+        verify(provider).complete(any());
+        var retry = pilot.evaluate(request("attempt"));
+        assertThat(retry.status()).isEqualTo(EvaluationService.EvaluationStatus.COMPLETE);
+        assertThat(retry.failure()).isNull();
+        verify(provider, times(2)).complete(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"401, AUTHENTICATION", "403, ACCESS_DENIED", "404, MODEL_UNAVAILABLE", "429, RATE_LIMIT"})
+    void providerErrorsUseSafeCategoriesWithoutExposingMessages(int code, EvaluationFailure reason) throws Exception {
+        when(provider.isConfigured()).thenReturn(true);
+        when(provider.complete(any()))
+                .thenThrow(new HttpClientErrorException(HttpStatus.valueOf(code), "private details"));
+        var outcome = service.evaluate(request("attempt"));
+        assertThat(outcome.failure()).isEqualTo(reason);
+        assertThat(new ObjectMapper().writeValueAsString(outcome)).doesNotContain("private details");
+        verify(provider).complete(any());
+    }
+
+    @Test
     void unconfiguredProviderUsesOnlyObservableSignalsAndNeverSendsText() {
         var outcome = service.evaluate(request("attempt"));
         assertThat(outcome.status()).isEqualTo(EvaluationService.EvaluationStatus.AI_NOT_CONFIGURED);
+        assertThat(outcome.failure()).isNull();
         assertThat(outcome.notes().fillerPhrases()).containsExactly("um");
         assertThat(outcome.notes().hasStructure()).isTrue();
         assertThat(outcome.notes().improvements()).anyMatch(line -> line.contains("um"));
