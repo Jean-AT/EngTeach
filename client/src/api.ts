@@ -90,3 +90,12 @@ export async function resumeSession(sessionId: string): Promise<Session> {
   if (result.status >= 400) throw new Error((result.body as ApiError).message ?? "Unable to resume practice");
   return result.body as Session;
 }
+
+export async function submitAnswer(sessionId: string, text: string): Promise<{ attemptId: string; evaluationStatus: string }> {
+  const result = await request<{ attemptId: string; evaluationStatus: string } | ApiError>(`/api/v1/sessions/${sessionId}/answers`, {
+    method: "POST",
+    body: JSON.stringify({ text }),
+  });
+  if (result.status >= 400) throw new Error((result.body as ApiError).message ?? "Unable to submit answer");
+  return result.body as { attemptId: string; evaluationStatus: string };
+}

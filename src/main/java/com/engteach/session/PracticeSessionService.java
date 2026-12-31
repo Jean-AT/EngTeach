@@ -11,10 +11,15 @@ public final class PracticeSessionService {
 
     private final PracticeSessionRepository repository;
     private final QuestionRepository questionRepository;
+    private final PracticeAttemptRepository attemptRepository;
 
-    public PracticeSessionService(PracticeSessionRepository repository, QuestionRepository questionRepository) {
+    public PracticeSessionService(
+            PracticeSessionRepository repository,
+            QuestionRepository questionRepository,
+            PracticeAttemptRepository attemptRepository) {
         this.repository = repository;
         this.questionRepository = questionRepository;
+        this.attemptRepository = attemptRepository;
     }
 
     public PracticeSession create(String learnerId, String questionId, PracticeMode practiceMode) {
@@ -54,6 +59,18 @@ public final class PracticeSessionService {
             throw new DomainConflictException("Practice session must be completed before retrying");
         }
         return repository.createRetry(learnerId, original);
+    }
+
+    public PracticeAttempt submitAnswer(String learnerId, String sessionId, String answerText) {
+        PracticeSession session = get(learnerId, sessionId);
+        if (session.status() != SessionStatus.IN_PROGRESS) {
+            throw new DomainConflictException("Practice session is not accepting answers");
+        }
+        try {
+            return attemptRepository.submit(learnerId, session, answerText);
+        } catch (IllegalStateException exception) {
+            throw new DomainConflictException("An answer has already been submitted for this session");
+        }
     }
 
     private void ensureInProgress(String learnerId, String sessionId) {
