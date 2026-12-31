@@ -55,6 +55,21 @@ java -jar build/libs/engteach-0.0.1-SNAPSHOT.jar
 Startup fails immediately with a message listing every missing required environment variable when
 production configuration is incomplete. Values are never included in the failure message.
 
+### Local PostgreSQL
+
+Start the development database and let Flyway create the schema automatically:
+
+```bash
+docker compose up -d postgres
+set -a
+source .env
+set +a
+./gradlew bootRun
+```
+
+The Compose service uses the database variables from `.env` and persists data in the
+`engteach-postgres-data` volume. No manual schema changes are required.
+
 ## Status endpoint
 
 `GET /api/v1/system/status` reports which integrations are configured without exposing credentials.
