@@ -2,5 +2,6 @@ package com.engteach.profile;
 
 public enum PracticeMode {
     TYPED,
-    VOICE
+    VOICE,
+    BOTH
 }
