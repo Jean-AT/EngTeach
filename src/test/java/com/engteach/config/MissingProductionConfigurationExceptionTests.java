@@ -17,7 +17,6 @@ class MissingProductionConfigurationExceptionTests {
                         + "variables: NVIDIA_API_KEY, DATABASE_PASSWORD")
                 .hasMessageNotContaining("test-nvidia-api-key")
                 .hasMessageNotContaining("test-database-password");
-        assertThat(exception.getMissingEnvironmentVariables())
-                .containsExactly("NVIDIA_API_KEY", "DATABASE_PASSWORD");
+        assertThat(exception.getMissingEnvironmentVariables()).containsExactly("NVIDIA_API_KEY", "DATABASE_PASSWORD");
     }
 }

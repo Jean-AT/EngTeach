@@ -2,13 +2,15 @@ package com.engteach.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 
-class ProductionConfigurationValidatorTests {
+@Tag("integration")
+class ProductionConfigurationValidatorIntegrationTests {
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
             .withUserConfiguration(ProductionConfiguration.class)
@@ -40,6 +42,5 @@ class ProductionConfigurationValidatorTests {
     @Configuration(proxyBeanMethods = false)
     @EnableConfigurationProperties({NvidiaProperties.class, DatabaseProperties.class})
     @Import(ProductionConfigurationValidator.class)
-    static class ProductionConfiguration {
-    }
+    static class ProductionConfiguration {}
 }

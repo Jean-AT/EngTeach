@@ -13,9 +13,7 @@ public final class ProductionConfigurationValidator implements InitializingBean 
     private final NvidiaProperties nvidiaProperties;
     private final DatabaseProperties databaseProperties;
 
-    public ProductionConfigurationValidator(
-            NvidiaProperties nvidiaProperties,
-            DatabaseProperties databaseProperties) {
+    public ProductionConfigurationValidator(NvidiaProperties nvidiaProperties, DatabaseProperties databaseProperties) {
         this.nvidiaProperties = nvidiaProperties;
         this.databaseProperties = databaseProperties;
     }

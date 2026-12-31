@@ -8,15 +8,11 @@ class CredentialRedactionTests {
 
     @Test
     void nvidiaPropertiesDoesNotExposeApiKey() {
-        var properties = new NvidiaProperties(
-                "test-nvidia-api-key",
-                "https://integrate.api.nvidia.com/v1",
-                "test-model");
+        var properties =
+                new NvidiaProperties("test-nvidia-api-key", "https://integrate.api.nvidia.com/v1", "test-model");
 
         assertThat(properties.isConfigured()).isTrue();
-        assertThat(properties.toString())
-                .doesNotContain("test-nvidia-api-key")
-                .contains("apiKey=***");
+        assertThat(properties.toString()).doesNotContain("test-nvidia-api-key").contains("apiKey=***");
     }
 
     @Test
@@ -38,8 +34,7 @@ class CredentialRedactionTests {
     @Test
     void blankCredentialsAreNotReportedAsConfigured() {
         var nvidiaProperties = new NvidiaProperties(" ", "https://integrate.api.nvidia.com/v1", "test-model");
-        var databaseProperties = new DatabaseProperties(
-                "jdbc:postgresql://localhost:5432/engteach", "", " ");
+        var databaseProperties = new DatabaseProperties("jdbc:postgresql://localhost:5432/engteach", "", " ");
 
         assertThat(nvidiaProperties.isConfigured()).isFalse();
         assertThat(databaseProperties.isConfigured()).isFalse();

@@ -14,26 +14,24 @@ class EnvironmentConfigurationTests {
 
     private static final Path EXAMPLE_ENVIRONMENT = Path.of(".env.example");
     private static final Path APPLICATION_CONFIGURATION = Path.of("src/main/resources/application.yaml");
-    private static final List<String> CREDENTIAL_VARIABLES = List.of(
-            "NVIDIA_API_KEY",
-            "DATABASE_USERNAME",
-            "DATABASE_PASSWORD");
+    private static final List<String> CREDENTIAL_VARIABLES =
+            List.of("NVIDIA_API_KEY", "DATABASE_USERNAME", "DATABASE_PASSWORD");
 
     @Test
     void developmentExampleConfigurationContainsPlaceholdersOnly() throws IOException {
         Map<String, String> example = readEnvironmentFile(EXAMPLE_ENVIRONMENT);
 
-        assertThat(example).containsKeys(
-                "NVIDIA_API_KEY",
-                "NVIDIA_BASE_URL",
-                "NVIDIA_MODEL",
-                "DATABASE_URL",
-                "DATABASE_USERNAME",
-                "DATABASE_PASSWORD");
-        assertThat(CREDENTIAL_VARIABLES)
-                .allSatisfy(variable -> assertThat(example.get(variable))
-                        .as("%s must be a placeholder", variable)
-                        .startsWith("replace-with-"));
+        assertThat(example)
+                .containsKeys(
+                        "NVIDIA_API_KEY",
+                        "NVIDIA_BASE_URL",
+                        "NVIDIA_MODEL",
+                        "DATABASE_URL",
+                        "DATABASE_USERNAME",
+                        "DATABASE_PASSWORD");
+        assertThat(CREDENTIAL_VARIABLES).allSatisfy(variable -> assertThat(example.get(variable))
+                .as("%s must be a placeholder", variable)
+                .startsWith("replace-with-"));
         assertThat(Files.readString(EXAMPLE_ENVIRONMENT))
                 .doesNotContain("nvapi-")
                 .doesNotContain("sk-");
@@ -52,9 +50,7 @@ class EnvironmentConfigurationTests {
 
     @Test
     void localEnvironmentFileIsIgnoredByGit() throws IOException {
-        assertThat(Files.readString(Path.of(".gitignore")))
-                .contains(".env")
-                .doesNotContain("!.env");
+        assertThat(Files.readString(Path.of(".gitignore"))).contains(".env").doesNotContain("!.env");
     }
 
     private static Map<String, String> readEnvironmentFile(Path path) throws IOException {

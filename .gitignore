@@ -1,6 +1,15 @@
-target/
 .env
 .env.local
+
+# Gradle
+.gradle/
+build/
+
+# Maven
+target/
+
+# IDE / local
 .idea/
-*.iml
 .vscode/
+*.iml
+.DS_Store
